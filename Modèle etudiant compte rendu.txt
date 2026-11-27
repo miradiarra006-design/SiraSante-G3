@@ -1,0 +1,186 @@
+Modèle 1 — Compte rendu d'entretien
+Informations générales
+RubriqueÀ remplirProjetSiraSanté — CSCOM BenkadiÉquipeSIRATECHDate et lieu de l'entretienLe 13/11/2026 a L’itma Client interrogéDr Fatoumata Coulibaly, médecin-chefMembres présentsMariam Diarra, Seydou Samake, Nahawa Sanogo ,Kadidia DiarraPorte-paroleSeydou SamakeSecrétaire(s)Mariam Diarra, Seydou Samake, Nahawa SanogoRédacteur du compte renduSeydou SamakeQuestions et réponses
+N°Question poséeÉquipeRéponse du clientBesoin identifiéModule1 Comment se déroule le parcours d'un patient depuis son arrivée au centre jusqu'à sa prise en charge ?G3À son arrivée, le patient se présente à la réception. L'agent d'accueil vérifie les informations relatives à son assurance, puis lui délivre un ticket lui permettant d'accéder au service souhaité. Le patient se rend ensuite à la caisse pour effectuer le paiement avant de poursuivre son parcours de soins.L'accueil enregistre la vérification d'assurance et génère un ticket par service. Aucune prise en charge sans ticket payé (sauf urgence, RG03).M2 ,M52Quelles sont les informations nécessaires pour enregistrer un patient dans le système ?G3Les informations à recueillir sont :
+Nom et prénom.
+Date de naissance ou âge lorsque le patient ne connaît pas sa date de naissance.
+Numéro de téléphone.
+Quartier de résidence.
+Autres coordonnées de contact si disponibles.
+Le système doit donc permettre d'enregistrer un patient même lorsque sa date de naissance exacte est inconnue.      Formulaire d'enregistrement avec ces 5 champs ; l'âge peut remplacer la date de naissance ; un patient s'enregistre en moins de 2 minutes.M23Comment gérez-vous les rendez-vous lorsqu'un patient arrive en retard ou ne respecte pas la date prévue ?G3La date du rendez-vous est donnée à titre indicatif. Le patient peut être reçu même s'il se présente après la date initialement prévue. La consultation est alors enregistrée avec la date réelle de sa présentation au centre, indépendamment de la date de planification.
+Le système ne bloque jamais un patient en retard ; la consultation porte la date réelle de passage, distincte de la date planifiéeM34Quelles informations et fonctionnalités chaque catégorie de personnel doit-elle pouvoir consulter ou gérer ?G3Le client souhaite que les informations nécessaires soient accessibles au personnel selon ses fonctions. Toutefois, la répartition précise des fonctionnalités et des responsabilités entre les différentes catégories de personnel reste à définir.Droits d'accès par rôle et par module (matrice rôles-droits). Répartition précise à confirmer avec le client.M15      Quelles sont les règles concernant la modification des tickets et des opérations de caisse ?CLIENTToute modification d'un ticket ou d'une opération de caisse doit obligatoirement être accompagnée d'un motif. Le système doit conserver une trace de cette modification afin de garantir la transparence et la traçabilité des opérations.
+
+
+
+Modification impossible sans motif saisi ; chaque modification est tracée (date, utilisateur, motif, ancienne et nouvelle valeur).M5
+6Qui est autorisé à consulter les informations personnelles et les dossiers médicaux des patients ?G3
+
+
+Tous les membres du personnel peuvent consulter les informations générales des patients, notamment leurs noms et prénoms.
+En revanche, l'accès aux dossiers médicaux doit être strictement réservé aux médecins et aux sage-femmes afin de garantir la confidentialité des informations médicales.
+
+
+
+
+
+
+
+Informations générales visibles par tous les rôles ; dossier médical accessible uniquement aux médecins et sage-femmes, accès refusé aux autres rôles.M1,M2
+
+7Quels moyens de paiement sont actuellement acceptés par le centre ?G4Les paiements sont effectués exclusivement en espèces. Aucun paiement par Orange Money ou par un autre service de paiement mobile n'est actuellement accepté.
+La caisse gère les paiements en espèces. Le mobile money n'existe pas aujourd'hui : point à clarifier avec le client.M58      Comment procédez-vous lorsqu'un patient nécessite une prise en charge urgente sans pouvoir payer immédiatement ?G4En cas d'urgence, le patient peut être pris en charge sans paiement préalable. Son accompagnant doit signer un document attestant qu'il s'engage à régler ultérieurement les frais de soins.Possibilité d'ouvrir un ticket en paiement différé pour une urgence, avec l'engagement signé de l'accompagnant enregistré et le suivi du règlement ultérieur.M5,M39      Que se passe t il si les patients ont des identifiant qui sont identiqueG2Vu que le numéro de téléphone est unique
+C’est de cella dont on se sert pour rechercher les patientsRecherche des patients avec comme identifiant le numéro de téléphoneM210      Qui sont les gens qui vont utiliser l'application ?G4La réception (accueil), le prestataire médical (l'infirmier ou la sage-femme qui consulte), le docteur lui-même (le médecin-chef), et le ministère (pour les rapports).La réception , l'infirmier , la sage-femme ,le docteur lui-même et le ministère doivent pouvoir accéder a l’applicationM1
+11      Quelles informations doivent apparaître dans le rapport mensuel généré par le système ?
+G1le contenu détaillé du rapport (nombre de patients, consultations, recettes, dépenses, médicaments délivrés, etc.) reste à confirmer avec le client.Les informations nombre de patients, consultations, recettes, dépenses, médicaments délivrés doivent apparaitre dans le rapportM6
+
+
+
+
+
+
+12      Comment souhaitez-vous organiser le calendrier des prochains rendez-vous, notamment pour les consultations prénatales (CPN) ?G3
+Le centre souhaite intégrer directement dans le logiciel un calendrier configurable permettant de déterminer les prochaines dates de rendez-vous.
+À partir du premier passage de la patiente, le système doit pouvoir calculer automatiquement les prochaines dates selon les intervalles déjà définis dans le carnet prénatal.
+Le calendrier doit reproduire le fonctionnement du carnet prénatal papier, notamment les différentes étapes de suivi et les actes prévus à chaque passage. L'agent d'accueil ne doit pas avoir à modifier manuellement ces paramètres : une configuration de base doit suffire.
+
+
+
+Calendrier CPN paramétré une fois selon le carnet prénatal ; dates calculées automatiquement dès le premier passage ; actes prévus affichés à chaque passage ; aucun réglage par l'accueilM3,M7
+
+
+
+
+
+13      Comment le système doit-il fonctionner en cas de coupure d'électricité ou de perte de connexion Internet ?G1Le centre souhaite continuer à travailler normalement même en cas d'interruption de l'électricité ou du réseau.
+Le personnel doit notamment pouvoir :
+Enregistrer de nouveaux patients.
+Consulter les dossiers existants.
+Créer des tickets.
+Effectuer et enregistrer les consultations.
+Gérer la caisse.
+Le système doit donc prévoir un fonctionnement hors ligne permettant de poursuivre les activités sans dépendre constamment d'Internet.Sans réseau, ces 5 actions restent possibles et les données saisies sont conservées localement. Exigence plus forte que dans la fiche étudiant (où le codage est un bonus).M1,M5
+
+
+
+
+14      Comment le centre s'approvisionne-t-il en médicaments et comment fonctionne la gestion des stocks ?G1
+Le centre passe des commandes auprès de fournisseurs afin de ravitailler sa pharmacie. Les médicaments reçus sont enregistrés dans le stock. À chaque prescription, les médicaments sont délivrés au patient et leur vente doit être prise en compte dans la gestion du stock.
+À chaque délivrance, le système propose en premier le lot le plus ancien ; entrées et sorties historisées ; quantité disponible exacte à tout moment.M4
+
+
+
+
+
+15Comment souhaitez-vous générer les rapports mensuels ?G1Le responsable doit pouvoir sélectionner un mois dans le système, puis cliquer sur le bouton « Générer le rapport » afin d'obtenir automatiquement le rapport correspondant à la période choisie.
+
+Sélection d'un mois puis un clic sur « Générer le rapport » produit le rapport financier de la période, sans saisie manuelle.M6
+
+
+
+
+
+
+
+16    
+
+
+
+
+
+Comment souhaitez-vous assurer le suivi et la traçabilité des mouvements d'argent dans la caisse ?
+
+
+
+
+
+CLIENTLa caisse rencontre régulièrement des problèmes de pertes d'argent inexpliquées. Le centre souhaite donc disposer d'un système permettant de tracer toutes les transactions financières.
+      À chaque ouverture de caisse, le système doit enregistrer :
+      Le solde initial disponible.
+      Les différents montants ajoutés à la caisse.
+      Toutes les opérations financières effectuées.
+      Le solde final disponible.
+      Le solde final théorique doit correspondre au solde initial augmenté de toutes les entrées et diminué des sorties enregistrées. Toute différence doit pouvoir être identifiée et justifiée.
+
+
+
+
+
+
+Ouverture de caisse avec solde initial ; toutes les opérations enregistrées ; solde théorique = initial + entrées - sorties calculé à la clôture ; tout écart exige un motif (RG09)M5
+Modèle 2 — Product backlog
+Le backlog liste tout ce que le client attend, du plus prioritaire au moins prioritaire ; il contient 20 user stories pour le livrable de la séance 3. 
+IDModuleUser storyCritères d'acceptationPrioritéPointsSprintStatutUS01M1En tant qu'administrateur, je veux créer un compte utilisateur avec un rôle, afin de limiter l'accès aux fonctionnalités selon les responsabilités du personnel.
+1) Chaque compte possède un rôle. 2) Un utilisateur ne peut accéder qu'aux fonctionnalités autorisées pour son rôle (RG01)
+ Must5Sprint
+1 À faireUS02M1En tant que médecin, je veux accéder aux dossiers médicaux des patients, afin de consulter leurs informations médicales en toute confidentialité.
+1) Les médecins et les sages-femmes peuvent consulter les dossiers médicaux. 2) Les autres membres du personnel ne peuvent pas consulter ces dossiers (RG02). Must5Sprint
+1 À faireUS03M2En tant qu'agent d'accueil, je veux rechercher un patient à partir de son numéro de téléphone, afin de retrouver son dossier sans le créer une deuxième fois.
+1) Le système permet de rechercher un patient par son numéro de téléphone. 2) Si aucun patient ne correspond, le système propose d'enregistrer un nouveau patient.
+ Must3Sprint 1 À faireUS04M2En tant qu'agent d'accueil, je veux enregistrer un patient avec son nom, son prénom, sa date de naissance ou son âge, son genre, son quartier, son numéro de téléphone et un autre numéro de contact, afin de disposer des informations nécessaires à son identification et à sa prise en charge.
+1. 1) Le formulaire permet de renseigner le nom, le prénom, la date de naissance ou l'âge, le genre, le quartier et le numéro de téléphone principal. 2) Le système permet d'ajouter un autre numéro de téléphone pour joindre le patient ou un proche en cas de besoin. 3) Le système vérifie que les informations obligatoires sont renseignées avant l'enregistrement (RG03) et si un patient existe déjà à partir de son nom, de sa date de naissance et de son numéro de téléphone (RG02).4) Le système génère automatiquement un numéro de dossier unique au format BKD-AAAA-NNNNN pour chaque nouveau patient (RG01).
+
+. Must5Sprint1 À faireUS05M2En tant qu'agent d'accueil, je veux vérifier les informations d'assurance d'un patient, afin de déterminer les conditions de sa prise en charge.
+1) Le système permet de consulter les informations d'assurance du patient. 2) Le résultat de la vérification est disponible avant la délivrance du ticket.
+
+ Should3Sprint1 À faireUS06M3En tant que médecin, je veux enregistrer une consultation à la date réelle de présentation du patient, afin de conserver la date exacte de sa prise en charge.
+1) Le système enregistre la date réelle de consultation. 2) Un retard par rapport à la date du rendez-vous n'empêche pas l'enregistrement de la consultation (RG04).
+Must3Sprint1À faire
+US07M3En tant que personnel de santé, je veux enregistrer une consultation même sans connexion Internet, afin de poursuivre la prise en charge des patients en cas de coupure du réseau.
+) Le système permet d'enregistrer une consultation hors ligne. 2) La consultation enregistrée reste disponible sur l'appareil jusqu'à sa synchronisation. (RG12)
+Must8Sprint1À faire
+US08M4En tant que gérant de pharmacie, je veux enregistrer les commandes de médicaments auprès des fournisseurs, afin de suivre les approvisionnements de la pharmacie.
+1) Le système permet d'enregistrer une commande avec les médicaments et les quantités demandées. 2) La commande enregistrée peut être consultée.
+Could5Sprint2À faire
+US09
+M4En tant que gérant de pharmacie, je veux enregistrer les médicaments reçus, afin de mettre à jour les quantités disponibles dans le stock.1) Le système permet d'enregistrer les médicaments reçus et leurs quantités. 2) Les quantités reçues sont ajoutées au stock (RG11).
+Could5Sprint2À faire
+US10
+M4En tant que gérant de pharmacie, je veux délivrer en priorité les médicaments entrés en stock les premiers, afin de respecter la méthode FEFO.
+1) Le système identifie les lots les plus anciens. 2) La délivrance privilégie les médicaments entrés en premier (RG11).
+Could5Sprint2À faire
+US11
+M4En tant que gérant de pharmacie, je veux enregistrer les médicaments délivrés aux patients, afin de mettre à jour le stock après chaque délivrance.
+1) Le système enregistre le médicament et la quantité délivrée. 2) La quantité disponible diminue automatiquement après la délivrance.
+M43Sprint2À faire
+US12
+
+M5En tant qu'agent d'accueil, je veux créer un ticket pour un patient après la vérification de ses informations, afin de lui permettre d'accéder au service souhaité.
+1) Le système permet de créer un ticket associé à un patient et à un service. 2) Le ticket créé peut être consulté et présenté à la caisse.
+Must5Sprint1À faire
+US13
+M5En tant que caissier, je veux enregistrer les paiements effectués en espèces, afin de conserver une trace des sommes encaissées.2. 1) Le système permet d'enregistrer un paiement en espèces et de l'associer au patient et au ticket correspondant.. 2) Chaque paiement enregistré est conservé dans l'historique de la caisse.
+3) Si le paiement Mobile Money est confirmé par le client, le système exige une référence de transaction unique et refuse toute référence déjà utilisée (RG08).
+
+Must5Sprint1À faire
+US14
+M5En tant que caissier, je veux enregistrer la prise en charge d'un patient en urgence sans paiement préalable, afin de ne pas retarder les soins.
+1) Le système autorise l'enregistrement d'une prise en charge urgente sans paiement préalable. 2) Il permet d'enregistrer l'engagement signé par l'accompagnant pour le règlement ultérieur (RG07).
+Must5Sprint1À faire
+US15
+M5En tant que caissier, je veux enregistrer le solde initial à l'ouverture de la caisse, afin de connaître le montant disponible au début de la journée.
+1) Le système permet de saisir le solde initial à chaque ouverture de caisse. 2) Le solde initial est conservé dans l'historique de la caisse (RG08).
+Must3Sprint1À faire
+US16
+M5En tant que caissier, je veux enregistrer toutes les entrées et sorties d'argent, afin de suivre les mouvements de la caisse et de connaître le solde théorique.
+1) Chaque entrée et sortie d'argent est enregistrée. 2) Le système calcule le solde théorique selon la formule : solde initial + entrées - sorties. 3) Les écarts avec le solde réel peuvent être identifiés et justifiés (RG08).
+3. 4) Une fois la caisse clôturée, aucune modification des opérations de cette caisse n'est autorisée (RG09).
+
+Must8Sprint1À faire
+US17
+M5En tant que responsable, je veux modifier un ticket ou une opération de caisse en indiquant un motif, afin de garantir la traçabilité des modifications.1) Le système exige un motif avant toute modification. 2) Il conserve une trace de la modification et de son motif (RG05).
+Must5Sprint2À faire
+US18
+M6En tant que responsable, je veux choisir un mois et générer un rapport financier, afin de consulter les informations financières de la période sélectionnée.1) Le système permet de sélectionner un mois. 2) Le bouton « Générer le rapport » produit un rapport pour le mois choisi (RG09).
+Could5Sprint2À faire
+US19
+M7En tant qu'agent chargé du suivi CPN, je veux que le système calcule automatiquement les prochains rendez-vous d'une patiente à partir de son premier passage, afin de respecter les intervalles du calendrier prénatal.
+1) Le système prend en compte la date du premier passage. 2) Il calcule les prochaines dates selon les intervalles prénatals configurés (RG10).
+Conception seulement5Sprint2À faire
+US20
+M7En tant qu'agent chargé du suivi CPN, je veux consulter un calendrier présentant les étapes et les actes prévus à chaque passage, afin d'assurer le suivi prénatal des patientes.
+1) Le calendrier affiche les rendez-vous calculés. 2) Chaque rendez-vous présente les étapes et les actes prévus. 3) Les paramètres de base sont configurés dans le système et ne sont pas modifiés manuellement par l'agent d'accueil (RG10).
+Conception seulement5Sprint2À faire
+
+DIAGRAMME DE CAS D’UTILISATION :
+Mention d'assistance par IA : Ce diagramme de cas d'utilisation (Diagramme de cas d'utilisation du système SiraSanté – CSCOM Benkadi) a été généré avec l'assistance de Gemini à partir de la description fonctionnelle du projet, puis vérifié et ajusté pour intégration dans le rapport
+
