@@ -1,320 +1,164 @@
-SIRASANTÉ
-
-DOCUMENT DE CORRECTION ET DE VALIDATION DU BACKLOG
-
-Projet : Système d’information du CSCOM Benkadi
+SIRASANTÉ — BACKLOG CORRIGÉ ET VALIDÉ
 Équipe : SiraTech
-Responsable : Kadidia — Product Owner
-Période : 30 novembre au 3 décembre 2026
-Version : 1.0 — Proposition après revue croisée
-
-
-1. INTRODUCTION
-
-Dans le cadre du Projet Tutoré 3, l’équipe SiraTech travaille sur la conception et le développement de SiraSanté, une application destinée à améliorer la gestion des activités du CSCOM Benkadi.
-
-En tant que Product Owner, ma mission consiste à vérifier que les fonctionnalités prévues dans le backlog correspondent aux besoins exprimés par le client lors de l’entretien avec le Dr Fatoumata Coulibaly.
-
-Ce document présente la correction et la clarification des 20 User Stories réparties dans les sept modules du système.
-
-L’objectif est d’obtenir un backlog clair, cohérent, compréhensible par toute l’équipe et exploitable pour la réalisation des diagrammes, des maquettes et du prototype.
-
-2. OBJECTIFS DE LA CORRECTION
-
-La correction du backlog vise à :
-
-* Améliorer la formulation des User Stories.
-* Clarifier les critères d’acceptation.
-* Vérifier la cohérence entre les fonctionnalités et les besoins du client.
-* Conserver les priorités définies par l’équipe.
-* Identifier les contradictions et les informations qui nécessitent une confirmation.
-* Faciliter le travail des développeurs et la conception du système.
-
-3. BACKLOG CORRIGÉ
-
-Module M1 — Authentification et gestion des accès
-
-US01 — Gestion des utilisateurs et des rôles
-
-En tant qu’ administrateur,
-Je veux créer des comptes utilisateurs en leur attribuant des rôles,
-Afin de contrôler l’accès aux différentes fonctionnalités du système.
-
-Critères d’acceptation :
-
-* L’administrateur peut créer un compte utilisateur.
-* Chaque utilisateur possède un rôle.
-* Les fonctionnalités accessibles dépendent du rôle attribué.
-* Un utilisateur non autorisé ne peut pas accéder aux fonctionnalités protégées.
-
-Priorité : Must — 5
-Sprint : 1
-
-US02 — Consultation des dossiers médicaux
-
-En tant que médecin,
-Je veux consulter les dossiers médicaux des patients,
-Afin de disposer des informations nécessaires à leur prise en charge.
-
-Critères d’acceptation :
-
-* Le médecin et la sage-femme autorisés peuvent consulter les dossiers médicaux.
-* Les autres catégories de personnel ne peuvent pas consulter ces informations sans autorisation.
-* L’accès aux dossiers est protégé par les droits des utilisateurs.
-
-Priorité : Must — 5
-Sprint : 1
-
-Module M2 — Gestion des patients
-
-US03 — Recherche d’un patient
-
-En tant qu’ agent d’accueil,
-Je veux rechercher un patient à partir de son numéro de téléphone,
-Afin de retrouver rapidement son dossier et éviter les doublons.
-
-Critères d’acceptation :
-
-* L’agent peut saisir un numéro de téléphone pour effectuer une recherche.
-* Le système affiche le patient correspondant lorsqu’il existe.
-* Si aucun résultat n’est trouvé, le système propose l’enregistrement d’un nouveau patient.
-
-Priorité : Must — 3
-Sprint : 1
-
-US04 — Enregistrement d’un patient
-
-En tant qu’ agent d’accueil,
-Je veux enregistrer les informations personnelles d’un patient,
-Afin de créer son dossier dans le système.
-
-Critères d’acceptation :
-
-* Le formulaire contient le nom, le prénom, la date de naissance ou l’âge, le sexe, le quartier, le téléphone et un contact alternatif.
-* Les champs obligatoires sont vérifiés.
-* Le système contrôle les informations afin de limiter les doublons.
-* Un identifiant unique est attribué au patient.
-
-Priorité : Must — 5
-Sprint : 1
-
-
-Module M3 — Gestion des consultations
-
-US06 — Enregistrement d’une consultation
-
-En tant que médecin,
-Je veux enregistrer une consultation à la date réelle de présentation du patient,
-Afin de conserver un historique fidèle des consultations.
-
-Critères d’acceptation :
-
-* Le système enregistre la date effective de consultation.
-* Un retard par rapport à la date du rendez-vous ne bloque pas l’enregistrement.
-* La consultation est associée au patient et au professionnel de santé.
-
-Priorité : Must — 3
-Sprint : 1
-
-US07 — Consultation hors connexion
-
-En tant que personnel de santé,
-Je veux enregistrer une consultation sans connexion Internet,
-Afin de continuer à travailler pendant les interruptions du réseau.
-
-Critères d’acceptation :
-
-* Les données de consultation peuvent être enregistrées localement.
-* Elles restent disponibles tant qu’elles ne sont pas synchronisées.
-* La synchronisation est effectuée lorsque la connexion revient.
-* Les conflits éventuels sont signalés et traités selon la règle retenue.
-
-Priorité : Must — 8
-Sprint : 1
-
-Module M4 — Gestion de la pharmacie et des stocks
-
-US09 — Enregistrement des réceptions
-
-En tant que gérant de pharmacie,
-Je veux enregistrer les médicaments reçus,
-Afin de mettre à jour les quantités disponibles en stock.
-
-Critères d’acceptation :
-
-* Le gérant peut enregistrer les médicaments reçus.
-* Les quantités réceptionnées sont ajoutées au stock.
-* Les dates de réception et d’expiration sont enregistrées pour chaque lot.
-
-Priorité : Must — 5
-Sprint : 2
-
-US10 — Gestion de l’ordre de délivrance des médicaments
-
-En tant que gérant de pharmacie,
-Je veux délivrer les médicaments en respectant l’ordre des lots,
-Afin de assurer une bonne gestion des stocks.
-
-Critères d’acceptation :
-
-* Le système identifie les lots disponibles.
-* Il propose en priorité les lots à utiliser selon la règle de gestion validée.
-* La quantité délivrée est retirée du lot concerné.
-
-Priorité : Must — 5
-Sprint : 2
-
-US11 — Enregistrement des médicaments délivrés
-
-En tant que gérant de pharmacie,
-Je veux enregistrer les médicaments délivrés,
-Afin de suivre les sorties de stock.
-
-Critères d’acceptation :
-
-* Chaque délivrance est enregistrée.
-* Le médicament et la quantité délivrée sont identifiés.
-* Le stock est diminué automatiquement.
-* Une quantité supérieure au stock disponible ne peut pas être délivrée.
-
-Priorité : Must — 3
-Sprint : 2
-
-Module M5 — Gestion de la caisse et des paiements
-
-US12 — Création d’un ticket
-
-En tant qu’ agent d’accueil,
-Je veux créer un ticket après vérification des informations du patient,
-Afin de permettre son passage à la caisse et l’accès au service demandé.
-
-Critères d’acceptation :
-
-* Le ticket est associé à un patient.
-* Le service concerné est indiqué.
-* Le ticket peut être consulté par le caissier.
-* Le ticket possède un identifiant unique.
-
-Priorité : Must — 5
-Sprint : 1
-
-US13 — Enregistrement des paiements en espèces
-
-En tant que caissier,
-Je veux enregistrer les paiements effectués en espèces,
-Afin de assurer le suivi des recettes du CSCOM.
-
-Critères d’acceptation :
-
-* Le caissier peut enregistrer un paiement en espèces.
-* Le montant et la date sont conservés.
-* Le paiement est associé au patient et à l’opération concernée.
-* Une trace du paiement est conservée.
-
-Priorité : Must — 5
-Sprint : 1
-
-
-US15 — Enregistrement du solde initial de la caisse
-
-En tant que caissier,
-Je veux enregistrer le solde initial de la caisse,
-Afin de commencer le suivi journalier des opérations financières.
-
-Critères d’acceptation :
-
-* Le solde initial est enregistré à l’ouverture de la caisse.
-* La date d’ouverture est conservée.
-* L’historique des ouvertures est consultable.
-
-Priorité : Must — 3
-Sprint : 1
-
-US16 — Suivi des entrées et sorties de caisse
-
-En tant que caissier,
-Je veux enregistrer toutes les entrées et sorties d’argent,
-Afin de connaître le solde théorique de la caisse.
-
-Critères d’acceptation :
-
-* Toutes les entrées et sorties sont enregistrées.
-* Le solde théorique est calculé automatiquement.
-* La formule utilisée est : solde initial + entrées − sorties.
-* Les écarts entre le solde théorique et le solde réel peuvent être identifiés et justifiés.
-
-Priorité : Must — 8
-Sprint : 1
-
-US17 — Modification justifiée des opérations
-
-En tant que responsable,
-Je veux modifier un ticket ou une opération de caisse en fournissant une justification,
-Afin de corriger les erreurs tout en conservant une trace des modifications.
-
-Critères d’acceptation :
-
-* Toute modification exige un motif.
-* L’auteur et la date de modification sont enregistrés.
-* L’ancienne et la nouvelle valeur sont conservées dans l’historique.
-* Les opérations restent traçables.
-
-Priorité : Must — 5
-Sprint : 2
-
-Module M7 — Suivi des consultations prénatales
-
-US19 — Calcul automatique des rendez-vous CPN
-
-En tant qu’ agent de suivi CPN,
-Je veux que le système calcule les prochains rendez-vous à partir de la première visite,
-Afin de faciliter le suivi des femmes enceintes.
-
-Critères d’acceptation :
-
-* La date de la première visite est enregistrée.
-* Les intervalles de suivi sont configurables.
-* Le système propose automatiquement les prochaines dates.
-* Les rendez-vous calculés sont associés à la patiente.
-
-Priorité : Must — 5
-Sprint : 2
-
-US20 — Consultation du calendrier CPN
-
-En tant qu’ agent de suivi CPN,
-Je veux consulter le calendrier des rendez-vous et les actes prévus à chaque passage,
-Afin de mieux organiser le suivi des femmes enceintes.
-
-Critères d’acceptation :
-
-* Le calendrier affiche les rendez-vous prévus.
-* Les actes à réaliser à chaque passage sont visibles.
-* Les paramètres de suivi sont configurés par les personnes habilitées.
-* L’agent d’accueil ne peut pas modifier ces paramètres.
-
-Priorité : Should — 5
-Sprint : 2
-
-4. POINTS À CLARIFIER AVANT VALIDATION DÉFINITIVE
-
-La revue du backlog fait ressortir plusieurs éléments nécessitant une confirmation auprès du client ou de l’enseignant.
-
-Point	Constat	Action nécessaire
-Règle de gestion des stocks	
-US10 mentionne FIFO, tandis que la fiche initiale prévoit FEFO.	Confirmer la règle à appliquer.
-Mode de paiement	
-US13 prévoit uniquement les espèces, mais le planning mentionne un encaissement par Orange Money.	Confirmer si le paiement mobile fait partie du périmètre.
-Urgences	
-Un engagement signé par l’accompagnant est prévu.	Préciser qui autorise la prise en charge et qui signe l’engagement.
-Assurance	
-US05 prévoit une vérification des informations d’assurance.	Préciser les organismes et la procédure de vérification.
-Accès aux dossiers	
-Les médecins et sages-femmes sont autorisés.	
-Confirmer les droits des autres catégories de personnel.
-Références RG	
-Les numéros de règles du backlog ne correspondent pas tous à ceux de la fiche initiale.	Harmoniser la numérotation avec la documentation officielle.
-
-
-Réalisé par : Kadidia — Product Owner
-Équipe : SiraTech
+Product Owner : Kadidia
+Préparation des livrables de la séance 4
+
+
+1. Décisions fonctionnelles retenues
+Paiement : uniquement en espèces. Aucun paiement Orange Money ou autre paiement mobile.
+Gestion des médicaments : méthode FIFO (First In, First Out). Le premier lot reçu est le premier lot délivré.
+Nombre de User Stories retenues : 16.
+Nombre de User Stories supprimées : 4.
+
+2. Backlog définitif : les 16 User Stories
+
+M1 — Authentification et gestion des accès
+US01 — Créer des comptes utilisateurs
+En tant qu'administrateur, je veux créer des comptes utilisateurs et leur attribuer des rôles afin de contrôler les accès.
+Critères d'acceptation :
+L'administrateur peut créer un compte.
+Chaque compte possède un rôle.
+Chaque utilisateur accède uniquement aux fonctionnalités autorisées par son rôle.
+
+US02 — Consulter les dossiers médicaux
+En tant que médecin, je veux consulter les dossiers médicaux des patients afin de connaître leurs informations de santé.
+Critères d'acceptation :
+Les médecins et sages-femmes autorisés peuvent consulter les dossiers.
+Les autres utilisateurs ne peuvent pas accéder aux informations médicales.
+
+
+M2 — Gestion des patients
+US03 — Rechercher un patient
+En tant qu'agent d'accueil, je veux rechercher un patient par son numéro de téléphone afin de retrouver rapidement son dossier.
+Critères d'acceptation :
+La recherche s'effectue à partir du numéro de téléphone.
+Le système affiche le patient correspondant.
+Si aucun résultat n'existe, le système propose un nouvel enregistrement.
+
+US04 — Enregistrer un patient
+En tant qu'agent d'accueil, je veux enregistrer les informations d'un patient afin de créer son dossier.
+Critères d'acceptation :
+Saisie du nom, prénom, date de naissance ou âge, sexe, quartier, téléphone et contact alternatif.
+Vérification des champs obligatoires.
+Enregistrement des informations dans la base de données.
+
+
+M3 — Gestion des consultations
+US06 — Enregistrer une consultation
+En tant que médecin, je veux enregistrer une consultation à la date réelle de présentation du patient.
+Critères d'acceptation :
+La consultation est enregistrée à sa date effective.
+Le retard du patient par rapport au rendez-vous ne bloque pas l'enregistrement.
+
+US07 — Enregistrer une consultation hors connexion
+En tant que personnel de santé, je veux enregistrer une consultation sans connexion Internet afin de continuer à travailler.
+Critères d'acceptation :
+Les consultations sont sauvegardées localement.
+Elles sont synchronisées lorsque la connexion revient.
+Les éventuels conflits de synchronisation sont signalés.
+
+
+M4 — Gestion de la pharmacie et des stocks
+US09 — Enregistrer les médicaments reçus
+En tant que gérant de pharmacie, je veux enregistrer les médicaments reçus afin de mettre à jour le stock.
+Critères d'acceptation :
+Enregistrement du médicament, de la quantité et de la date de réception.
+Enregistrement des informations du lot.
+Mise à jour automatique du stock.
+
+US10 — Délivrer les médicaments selon FIFO
+En tant que gérant de pharmacie, je veux délivrer les médicaments selon la méthode FIFO afin de respecter l'ordre de réception des lots.
+Critères d'acceptation :
+Le système propose en premier le lot reçu le plus ancien.
+Lorsque ce lot est épuisé, le système passe au lot suivant.
+Une délivrance supérieure à la quantité disponible est refusée.
+
+US11 — Enregistrer les médicaments délivrés
+En tant que gérant de pharmacie, je veux enregistrer les médicaments délivrés afin de suivre les sorties de stock.
+Critères d'acceptation :
+Chaque délivrance est enregistrée avec le médicament, la quantité et la date.
+L'utilisateur responsable est identifié.
+Le stock est automatiquement diminué.
+
+
+M5 — Gestion de la caisse et des paiements
+US12 — Créer un ticket
+En tant qu'agent d'accueil, je veux créer un ticket après vérification des informations du patient afin de préparer son passage en caisse.
+Critères d'acceptation :
+Le ticket est associé au patient.
+Le ticket est associé au service concerné.
+Le caissier peut consulter le ticket.
+
+US13 — Enregistrer un paiement en espèces
+En tant que caissier, je veux enregistrer les paiements en espèces afin de garder une trace des recettes.
+Critères d'acceptation :
+Le paiement est associé au patient et au ticket.
+Le montant, la date et l'heure sont enregistrés.
+Le caissier responsable est identifié.
+Le paiement s'effectue exclusivement en espèces.
+
+US15 — Enregistrer le solde initial de la caisse
+En tant que caissier, je veux enregistrer le solde initial de la caisse afin de commencer le suivi journalier.
+Critères d'acceptation :
+Le montant d'ouverture est enregistré.
+La date et l'utilisateur responsable sont conservés.
+Le solde initial reste consultable dans l'historique.
+
+US16 — Suivre les entrées et sorties de caisse
+En tant que caissier, je veux enregistrer les entrées et sorties de caisse afin de suivre le solde.
+Critères d'acceptation :
+Chaque entrée et sortie est enregistrée avec son montant, sa date et son motif.
+Le système calcule le solde théorique selon la formule :
+Solde théorique = Solde initial + Entrées − Sorties
+- Les écarts peuvent être identifiés et justifiés.
+
+US17 — Modifier une opération avec justification
+En tant que responsable, je veux modifier un ticket ou une opération de caisse en indiquant un motif afin de conserver une trace des corrections.
+Critères d'acceptation :
+Toute modification nécessite un motif.
+L'ancienne et la nouvelle valeur sont conservées.
+L'auteur et la date de modification sont enregistrés.
+L'historique des modifications reste consultable.
+
+
+M6 — Rapports et statistiques
+Aucune User Story n'est conservée dans ce module pour le moment, car US18 a été supprimée. Les besoins de reporting ne font donc pas partie du backlog actuel.
+
+
+M7 — Suivi des consultations prénatales (CPN)
+US19 — Calculer les prochains rendez-vous CPN
+En tant qu'agent de suivi CPN, je veux que le système calcule les prochains rendez-vous à partir de la première visite.
+Critères d'acceptation :
+Le système utilise la date de la première visite.
+Les intervalles de suivi sont configurés.
+Les prochaines dates sont calculées automatiquement.
+
+US20 — Consulter le calendrier CPN
+En tant qu'agent de suivi CPN, je veux consulter le calendrier des rendez-vous afin de suivre les passages et les actes prévus.
+Critères d'acceptation :
+Le calendrier affiche les dates des rendez-vous.
+Les actes prévus à chaque passage sont visibles.
+Les paramètres sont configurés par une personne autorisée.
+L'agent d'accueil ne peut pas modifier ces paramètres.
+
+3. Synthèse du backlog
+Module User Stories conservées
+M1 – Authentification 2
+M2 – Patients 2
+M3 – Consultations 2
+M4 – Pharmacie 3
+M5 – Caisse 5
+M6 – Rapports 0
+M7 – CPN 2
+Total 16
+
+4. Consignes pour la suite de la conception
+Seydou : réaliser le diagramme de classes à partir des 16 User Stories.
+Nahawa : réaliser le MCD et le MLD en tenant compte des fonctionnalités conservées.
+Les paiements doivent être modélisés uniquement en espèces.
+La gestion des stocks doit respecter FIFO.
+Les fonctionnalités supprimées ne doivent pas être ajoutées aux diagrammes ni aux maquettes.
+
+
+
+-Cette version constitue notre base de travail commune pour la conception de SiraSanté. Merci à chacun de s'appuyer sur ces 16 User Stories et leurs critères d'acceptation afin de garantir la cohérence entre le backlog, le diagramme de classes, le MCD, le MLD et les maquettes.
