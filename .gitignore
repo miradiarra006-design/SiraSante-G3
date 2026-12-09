@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.sqlite3
+*.log
+
+# Environnement virtuel
+venv/
+.venv/
+env/
+
+# Django
+staticfiles/
+media/
+
+# Variables d'environnement
+.env
+.env.*
+
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+.flutter/
+.pub-cache/
+
+# Android
+.gradle/
+local.properties
+*.iml
+
+# IDE
+.idea/
+.vscode/
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Fichiers temporaires
+*.tmp
+*.bak
+~$*

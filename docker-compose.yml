@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17
+    container_name: sirasante_db
+    restart: always
+    environment:
+      POSTGRES_DB: sirasante
+      POSTGRES_USER: sirasante_user
+      POSTGRES_PASSWORD: mariam
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sirasante_user -d sirasante"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
