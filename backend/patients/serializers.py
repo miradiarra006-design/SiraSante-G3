@@ -1,0 +1,165 @@
+from rest_framework import serializers
+from .models import (
+    Patient,
+    Visite,
+    Consultation,
+    Prescription,
+    LignePrescription,
+)
+
+
+# ==========================================
+# SERIALIZER PATIENT — US04
+# ==========================================
+
+class PatientSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Patient
+        fields = [
+            'id',
+            'numero_dossier',
+            'nom',
+            'prenom',
+            'date_naissance',
+            'age',
+            'sexe',
+            'telephone',
+            'quartier',
+            'autre_contact',
+            'date_creation',
+        ]
+
+        read_only_fields = [
+            'id',
+            'numero_dossier',
+            'date_creation',
+        ]
+
+    def validate(self, data):
+        date_naissance = data.get(
+            'date_naissance',
+            getattr(self.instance, 'date_naissance', None)
+        )
+
+        age = data.get(
+            'age',
+            getattr(self.instance, 'age', None)
+        )
+
+        if not date_naissance and age is None:
+            raise serializers.ValidationError(
+                "Veuillez renseigner la date de naissance ou l'âge du patient."
+            )
+
+        return data
+
+
+# ==========================================
+# SERIALIZER LIGNE DE PRESCRIPTION — US02
+# ==========================================
+
+class LignePrescriptionSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = LignePrescription
+        fields = [
+            'id',
+            'quantite_prescrite',
+            'posologie',
+        ]
+
+
+# ==========================================
+# SERIALIZER PRESCRIPTION — US02
+# ==========================================
+
+class PrescriptionSerializer(serializers.ModelSerializer):
+
+    lignes = LignePrescriptionSerializer(
+        many=True,
+        read_only=True
+    )
+
+    class Meta:
+        model = Prescription
+        fields = [
+            'id',
+            'date',
+            'lignes',
+        ]
+
+
+# ==========================================
+# SERIALIZER CONSULTATION — US02
+# ==========================================
+
+class ConsultationSerializer(serializers.ModelSerializer):
+
+    prescriptions = PrescriptionSerializer(
+        many=True,
+        read_only=True
+    )
+
+    class Meta:
+        model = Consultation
+        fields = [
+            'id',
+            'constantes',
+            'motif',
+            'diagnostic',
+            'statut',
+            'date_validation',
+            'prescriptions',
+        ]
+
+
+# ==========================================
+# SERIALIZER VISITE — US02
+# ==========================================
+
+class VisiteSerializer(serializers.ModelSerializer):
+
+    consultation = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Visite
+        fields = [
+            'id',
+            'date_reelle',
+            'service',
+            'urgence',
+            'statut',
+            'consultation',
+        ]
+
+    def get_consultation(self, obj):
+        try:
+            return ConsultationSerializer(obj.consultation).data
+        except Consultation.DoesNotExist:
+            return None
+
+
+# ==========================================
+# SERIALIZER DOSSIER MEDICAL — US02
+# ==========================================
+
+class DossierMedicalSerializer(serializers.ModelSerializer):
+
+    visites = VisiteSerializer(
+        many=True,
+        read_only=True
+    )
+
+    class Meta:
+        model = Patient
+        fields = [
+            'id',
+            'numero_dossier',
+            'nom',
+            'prenom',
+            'date_naissance',
+            'age',
+            'sexe',
+            'visites',
+        ]
