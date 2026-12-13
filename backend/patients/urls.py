@@ -5,13 +5,6 @@ from .views import (
 )
 
 urlpatterns = [
-    # US04 : Enregistrer un patient
-    path(
-        'patients/',
-        EnregistrerPatientView.as_view(),
-        name='enregistrer-patient'
-    ),
-
     # US02 : Consulter un dossier médical
     path(
         'patients/<int:pk>/dossier/',
