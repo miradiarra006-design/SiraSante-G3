@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../services/utilisateur_service.dart';
-import 'gestion_utilisateurs_page.dart';
+import 'tableau_bord_page.dart';
 
 class ConnexionPage extends StatefulWidget {
   const ConnexionPage({super.key});
@@ -18,40 +19,59 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
   bool chargement = false;
   bool masquerMotDePasse = true;
+  String? erreur;
 
   Future<void> connecter() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => chargement = true);
+    setState(() {
+      chargement = true;
+      erreur = null;
+    });
+
+    final username = _usernameController.text.trim();
 
     try {
       service.definirAuthentification(
-        _usernameController.text.trim(),
+        username,
         _passwordController.text,
       );
 
-      // Vérifier les identifiants auprès du backend.
-      await service.obtenirUtilisateurs();
+      // Valide les identifiants ET récupère le rôle décidé par Django.
+      final profil = await service.chargerProfil();
 
       if (!mounted) return;
 
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => GestionUtilisateursPage(service: service),
+          builder: (_) => TableauBordPage(
+            service: service,
+            profil: profil,
+          ),
         ),
       );
-    } catch (e) {
+    } on ErreurProfil catch (e) {
+      service.oublierProfil();
+
       if (!mounted) return;
 
+      setState(() => erreur = e.message);
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Connexion impossible. Vérifiez vos identifiants ou vos droits.',
-          ),
+        SnackBar(
+          content: Text(e.message),
           backgroundColor: Colors.red,
         ),
       );
+    } catch (e) {
+      service.oublierProfil();
+
+      if (!mounted) return;
+
+      setState(() {
+        erreur = 'Connexion impossible : $e';
+      });
     } finally {
       if (mounted) {
         setState(() => chargement = false);
@@ -114,6 +134,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
                       TextFormField(
                         controller: _usernameController,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Identifiant',
                           prefixIcon: Icon(Icons.person_outline),
@@ -131,13 +152,17 @@ class _ConnexionPageState extends State<ConnexionPage> {
                       TextFormField(
                         controller: _passwordController,
                         obscureText: masquerMotDePasse,
+                        onFieldSubmitted: (_) {
+                          if (!chargement) connecter();
+                        },
                         decoration: InputDecoration(
                           labelText: 'Mot de passe',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             onPressed: () {
                               setState(() {
-                                masquerMotDePasse = !masquerMotDePasse;
+                                masquerMotDePasse =
+                                    !masquerMotDePasse;
                               });
                             },
                             icon: Icon(
@@ -155,6 +180,40 @@ class _ConnexionPageState extends State<ConnexionPage> {
                         },
                       ),
 
+                      if (erreur != null) ...[
+                        const SizedBox(height: 18),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFEBEE),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: const Color(0xFFFFCDD2),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  erreur!,
+                                  style: const TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       const SizedBox(height: 25),
 
                       SizedBox(
@@ -170,8 +229,13 @@ class _ConnexionPageState extends State<ConnexionPage> {
                             ),
                           ),
                           child: chargement
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white,
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2.5,
+                                  ),
                                 )
                               : const Text(
                                   'Se connecter',
