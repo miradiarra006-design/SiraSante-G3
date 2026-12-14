@@ -1,0 +1,464 @@
+import 'package:flutter/material.dart';
+import 'detail_dossier_page.dart';
+class ListePatientsPage extends StatefulWidget {
+  const ListePatientsPage({super.key});
+
+  @override
+  State<ListePatientsPage> createState() => _ListePatientsPageState();
+}
+
+class _ListePatientsPageState extends State<ListePatientsPage> {
+  final TextEditingController rechercheController =
+      TextEditingController();
+
+  final Color vertMedical = const Color(0xFF087F5B);
+
+  final List<Map<String, dynamic>> patients = [
+    {
+      'numero': 'PAT-0001',
+      'nom': 'Diarra',
+      'prenom': 'Aminata',
+      'sexe': 'Féminin',
+      'age': 28,
+      'telephone': '76 00 00 01',
+    },
+    {
+      'numero': 'PAT-0002',
+      'nom': 'Traoré',
+      'prenom': 'Moussa',
+      'sexe': 'Masculin',
+      'age': 35,
+      'telephone': '70 00 00 02',
+    },
+    {
+      'numero': 'PAT-0003',
+      'nom': 'Coulibaly',
+      'prenom': 'Fatoumata',
+      'sexe': 'Féminin',
+      'age': 42,
+      'telephone': '66 00 00 03',
+    },
+    {
+      'numero': 'PAT-0004',
+      'nom': 'Touré',
+      'prenom': 'Ibrahim',
+      'sexe': 'Masculin',
+      'age': 19,
+      'telephone': '75 00 00 04',
+    },
+  ];
+
+  List<Map<String, dynamic>> get patientsFiltres {
+    final recherche = rechercheController.text.toLowerCase().trim();
+
+    if (recherche.isEmpty) {
+      return patients;
+    }
+
+    return patients.where((patient) {
+      final nomComplet =
+          '${patient['prenom']} ${patient['nom']}'.toLowerCase();
+
+      final numero = patient['numero'].toLowerCase();
+
+      return nomComplet.contains(recherche) ||
+          numero.contains(recherche);
+    }).toList();
+  }
+
+  @override
+  void dispose() {
+    rechercheController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7F6),
+
+      body: SafeArea(
+        child: Column(
+          children: [
+            // EN-TÊTE
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: vertMedical,
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
+                ),
+              ),
+
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.local_hospital,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'SiraSanté',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 25),
+
+                  const Text(
+                    'Dossiers médicaux',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 25,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  Text(
+                    'Rechercher et consulter les dossiers des patients',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // CONTENU
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // STATISTIQUE
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 25,
+                            backgroundColor: const Color(0xFFE0F2EA),
+                            child: Icon(
+                              Icons.people_alt_outlined,
+                              color: vertMedical,
+                              size: 27,
+                            ),
+                          ),
+
+                          const SizedBox(width: 15),
+
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Patients enregistrés',
+                                style: TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 13,
+                                ),
+                              ),
+
+                              const SizedBox(height: 4),
+
+                              Text(
+                                '${patients.length}',
+                                style: TextStyle(
+                                  color: vertMedical,
+                                  fontSize: 25,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 25),
+
+                    const Text(
+                      'Rechercher un patient',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // BARRE DE RECHERCHE
+                    TextField(
+                      controller: rechercheController,
+
+                      onChanged: (value) {
+                        setState(() {});
+                      },
+
+                      decoration: InputDecoration(
+                        hintText: 'Nom ou numéro de dossier...',
+                        prefixIcon: Icon(
+                          Icons.search,
+                          color: vertMedical,
+                        ),
+
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            rechercheController.clear();
+                            setState(() {});
+                          },
+                        ),
+
+                        filled: true,
+                        fillColor: Colors.white,
+
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // TITRE DE LA LISTE
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Liste des patients',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        Text(
+                          '${patientsFiltres.length} résultat(s)',
+                          style: TextStyle(
+                            color: vertMedical,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // LISTE DES PATIENTS
+                    Expanded(
+                      child: patientsFiltres.isEmpty
+                          ? const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.search_off,
+                                    size: 55,
+                                    color: Colors.grey,
+                                  ),
+                                  SizedBox(height: 12),
+                                  Text(
+                                    'Aucun patient trouvé.',
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: patientsFiltres.length,
+
+                              itemBuilder: (context, index) {
+                                final patient = patientsFiltres[index];
+
+                                return CartePatient(
+                                  patient: patient,
+                                  vertMedical: vertMedical,
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CartePatient extends StatelessWidget {
+  final Map<String, dynamic> patient;
+  final Color vertMedical;
+
+  const CartePatient({
+    super.key,
+    required this.patient,
+    required this.vertMedical,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+
+      padding: const EdgeInsets.all(16),
+
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: const Color(0xFFE8EEEA),
+        ),
+      ),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 23,
+                backgroundColor: const Color(0xFFE0F2EA),
+                child: Icon(
+                  Icons.person_outline,
+                  color: vertMedical,
+                  size: 27,
+                ),
+              ),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${patient['prenom']} ${patient['nom']}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      patient['numero'],
+                      style: TextStyle(
+                        color: vertMedical,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const Divider(height: 25),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.cake_outlined,
+                size: 17,
+                color: Colors.grey,
+              ),
+
+              const SizedBox(width: 7),
+
+              Text('${patient['age']} ans'),
+
+              const SizedBox(width: 20),
+
+              const Icon(
+                Icons.person_outline,
+                size: 17,
+                color: Colors.grey,
+              ),
+
+              const SizedBox(width: 7),
+
+              Text(patient['sexe']),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.phone_outlined,
+                size: 17,
+                color: Colors.grey,
+              ),
+
+              const SizedBox(width: 7),
+
+              Text(patient['telephone']),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+             MaterialPageRoute(
+              builder: (context) => DetailDossierPage(
+                patient: patient,
+             ),
+           ),
+         );
+       },
+
+              icon: const Icon(Icons.folder_open_outlined),
+
+              label: const Text('Consulter le dossier'),
+
+              style: OutlinedButton.styleFrom(
+                foregroundColor: vertMedical,
+                side: BorderSide(color: vertMedical),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
