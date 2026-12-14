@@ -36,23 +36,27 @@ class PatientSerializer(serializers.ModelSerializer):
             'date_creation',
         ]
 
-    def validate(self, data):
-        date_naissance = data.get(
-            'date_naissance',
-            getattr(self.instance, 'date_naissance', None)
+def validate(self, data):
+    date_naissance = data.get('date_naissance')
+    age = data.get('age')
+
+    if not date_naissance and age is None:
+        raise serializers.ValidationError(
+            "Veuillez renseigner la date de naissance ou l'âge du patient."
         )
 
-        age = data.get(
-            'age',
-            getattr(self.instance, 'age', None)
+    doublon = Patient.objects.filter(
+        nom__iexact=data.get('nom', ''),
+        date_naissance=date_naissance,
+        telephone=data.get('telephone', '')
+    ).exists()
+
+    if doublon:
+        raise serializers.ValidationError(
+            "Ce patient existe déjà dans le système."
         )
 
-        if not date_naissance and age is None:
-            raise serializers.ValidationError(
-                "Veuillez renseigner la date de naissance ou l'âge du patient."
-            )
-
-        return data
+    return data
 
 
 # ==========================================

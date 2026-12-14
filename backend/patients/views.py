@@ -1,35 +1,16 @@
 from rest_framework import generics
-from rest_framework.permissions import IsAuthenticated, BasePermission
+from rest_framework.permissions import IsAuthenticated
 
 from .models import Patient
 from .serializers import (
     PatientSerializer,
     DossierMedicalSerializer,
 )
-from utilisateurs.permissions import PeutConsulterDossierMedical
-
-
-# ==========================================
-# PERMISSION : AGENT D'ACCUEIL — US04
-# ==========================================
-
-class EstAgentAccueil(BasePermission):
-    """
-    Autorise uniquement les agents d'accueil
-    à enregistrer les patients.
-    """
-
-    message = "Seul un agent d'accueil peut enregistrer un patient."
-
-    def has_permission(self, request, view):
-        utilisateur = request.user
-
-        if not utilisateur or not utilisateur.is_authenticated:
-            return False
-
-        return utilisateur.groups.filter(
-            name="Agent d'accueil"
-        ).exists()
+from utilisateurs.permissions import (
+    PeutConsulterDossierMedical,
+    PeutEnregistrerPatient,
+    PeutRechercherPatient,
+)
 
 
 # ==========================================
@@ -38,7 +19,7 @@ class EstAgentAccueil(BasePermission):
 
 class EnregistrerPatientView(generics.CreateAPIView):
     """
-    API permettant à un agent d'accueil
+    API permettant à un agent d'accueil (ou à l'administrateur)
     d'enregistrer un nouveau patient.
     """
 
@@ -47,7 +28,7 @@ class EnregistrerPatientView(generics.CreateAPIView):
 
     permission_classes = [
         IsAuthenticated,
-        EstAgentAccueil,
+        PeutEnregistrerPatient,
     ]
 
 
@@ -57,7 +38,7 @@ class EnregistrerPatientView(generics.CreateAPIView):
 
 class ConsulterDossierMedicalView(generics.RetrieveAPIView):
     """
-    API permettant aux médecins et sages-femmes
+    API permettant aux médecins, sages-femmes et infirmiers
     autorisés de consulter un dossier médical.
     """
 
@@ -71,3 +52,35 @@ class ConsulterDossierMedicalView(generics.RetrieveAPIView):
         IsAuthenticated,
         PeutConsulterDossierMedical,
     ]
+
+
+# ==========================================
+# RECHERCHE PATIENT PAR TELEPHONE — US03
+# ==========================================
+
+class RechercherPatientView(generics.ListAPIView):
+    """
+    Recherche d'un patient par téléphone.
+
+    Tous les rôles disposent du module Patients ; le backend vérifie
+    néanmoins le droit à chaque appel.
+    """
+
+    serializer_class = PatientSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        PeutRechercherPatient,
+    ]
+
+    def get_queryset(self):
+        telephone = self.request.query_params.get(
+            'telephone', ''
+        ).strip()
+
+        if not telephone:
+            return Patient.objects.none()
+
+        return Patient.objects.filter(
+            telephone=telephone
+        )

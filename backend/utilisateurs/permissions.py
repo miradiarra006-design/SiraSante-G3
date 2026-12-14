@@ -1,29 +1,77 @@
 from rest_framework.permissions import BasePermission
 
+from .roles import (
+    ACTION_CONSULTER_DOSSIER,
+    ACTION_ENREGISTRER_PATIENT,
+    ACTION_GERER_UTILISATEURS,
+    ACTION_RECHERCHER_PATIENT,
+    a_la_permission,
+    a_le_module,
+)
 
-class PeutConsulterDossierMedical(BasePermission):
+
+class PermissionAction(BasePermission):
     """
-    Autorise uniquement les médecins et les sages-femmes
-    à consulter les dossiers médicaux.
+    Permission générique basée sur une action métier déclarée dans
+    utilisateurs/roles.py.
+
+    Toute la logique de rôles vit dans roles.py : les vues ne font que
+    déclarer l'action qu'elles protègent.
     """
 
+    action = None
+    message = "Vous n'avez pas l'autorisation d'effectuer cette action."
+
+    def has_permission(self, request, view):
+        return a_la_permission(request.user, self.action)
+
+
+class PeutRechercherPatient(PermissionAction):
+    """Tous les rôles peuvent rechercher un patient."""
+
+    action = ACTION_RECHERCHER_PATIENT
+    message = "Vous n'avez pas l'autorisation de rechercher un patient."
+
+
+class PeutEnregistrerPatient(PermissionAction):
+    """Seuls l'administrateur et l'agent d'accueil créent des patients."""
+
+    action = ACTION_ENREGISTRER_PATIENT
+    message = "Seul un agent d'accueil peut enregistrer un patient."
+
+
+class PeutConsulterDossierMedical(PermissionAction):
+    """
+    Autorise uniquement les médecins, sages-femmes, infirmiers
+    (et l'administrateur) à consulter les dossiers médicaux.
+    """
+
+    action = ACTION_CONSULTER_DOSSIER
     message = (
         "Vous n'avez pas l'autorisation "
         "de consulter les dossiers médicaux."
     )
 
-    def has_permission(self, request, view):
 
-        utilisateur = request.user
+class PeutGererUtilisateurs(PermissionAction):
+    """Seul l'administrateur gère les comptes et les rôles."""
 
-        if not utilisateur or not utilisateur.is_authenticated:
-            return False
+    action = ACTION_GERER_UTILISATEURS
+    message = "Seul l'administrateur peut gérer les comptes."
 
-        roles_autorises = [
-            "Médecin",
-            "Sage-femme",
-        ]
 
-        return utilisateur.groups.filter(
-            name__in=roles_autorises
-        ).exists()
+def permission_module(module):
+    """
+    Fabrique une permission pour un module du menu (caisse, pharmacie,
+    rapports, ...). Utile pour les futures vues de ces modules.
+    """
+
+    class _PermissionModule(BasePermission):
+        message = (
+            "Ce module n'est pas autorisé pour votre rôle."
+        )
+
+        def has_permission(self, request, view):
+            return a_le_module(request.user, module)
+
+    return _PermissionModule
