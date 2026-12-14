@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/utilisateur_service.dart';
 import 'gestion_utilisateurs_page.dart';
 import 'dossiers_medicaux/liste_patients_page.dart';
+import 'enregistrer_patient_page.dart';
 
 class ConnexionPage extends StatefulWidget {
   const ConnexionPage({super.key});
@@ -31,13 +32,11 @@ class _ConnexionPageState extends State<ConnexionPage> {
     });
 
     try {
-      // Authentification auprès du backend.
       service.definirAuthentification(
         _usernameController.text.trim(),
         _passwordController.text,
       );
 
-      // Récupération du profil connecté.
       final profil = await service.obtenirMonProfil();
 
       if (!mounted) return;
@@ -48,19 +47,30 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
       // Administrateur
       if (role == 'Administrateur') {
-        destination = GestionUtilisateursPage(service: service);
+        destination = GestionUtilisateursPage(
+          service: service,
+        );
       }
       // Médecin et Sage-femme
       else if (role == 'Médecin' || role == 'Sage-femme') {
-        destination = ListePatientsPage(service: service);
+        destination = ListePatientsPage(
+          service: service,
+        );
+      }
+      // Agent d'accueil — US04
+      else if (role == "Agent d'accueil") {
+        destination = EnregistrerPatientPage(
+          service: service,
+        );
       }
 
-      // Si le rôle n'a pas encore d'espace disponible.
+      // Vérification du rôle
       if (destination == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Votre rôle ($role) ne dispose pas encore d’un espace disponible.',
+              'Votre rôle ($role) ne dispose pas encore '
+              'd’un espace disponible.',
             ),
             backgroundColor: Colors.orange,
           ),
@@ -68,7 +78,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
         return;
       }
 
-      // Redirection vers l'espace correspondant.
+      // Redirection
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -111,6 +121,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF5F7F6),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -165,6 +176,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
                         decoration: const InputDecoration(
                           labelText: 'Identifiant',
                           prefixIcon: Icon(Icons.person_outline),
+                          border: OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -183,6 +195,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
                         decoration: InputDecoration(
                           labelText: 'Mot de passe',
                           prefixIcon: const Icon(Icons.lock_outline),
+                          border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
                             onPressed: () {
                               setState(() {

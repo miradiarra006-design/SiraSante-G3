@@ -19,6 +19,7 @@ class UtilisateurService {
   // ==============================
   // UTILISATEURS
   // ==============================
+
   Future<Map<String, dynamic>> obtenirMonProfil() async {
     final response = await http.get(
       Uri.parse('$baseUrl/utilisateurs/moi/'),
@@ -33,7 +34,7 @@ class UtilisateurService {
       'Impossible de récupérer le profil : ${response.body}',
     );
   }
-  
+
   Future<List<dynamic>> obtenirUtilisateurs() async {
     final response = await http.get(
       Uri.parse('$baseUrl/utilisateurs/'),
@@ -90,6 +91,28 @@ class UtilisateurService {
 
     throw Exception(
       'Impossible de charger les patients : ${response.body}',
+    );
+  }
+
+  // ==============================
+  // ENREGISTREMENT PATIENT — US04
+  // ==============================
+
+  Future<Map<String, dynamic>> enregistrerPatient(
+    Map<String, dynamic> donnees,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/patients/enregistrer/'),
+      headers: headers,
+      body: jsonEncode(donnees),
+    );
+
+    if (response.statusCode == 201) {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    }
+
+    throw Exception(
+      'Erreur lors de l’enregistrement : ${response.body}',
     );
   }
 
