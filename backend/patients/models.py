@@ -46,20 +46,17 @@ class Patient(models.Model):
     )
 
     date_creation = models.DateTimeField(auto_now_add=True)
-
     def save(self, *args, **kwargs):
-
-        # Génération automatique du numéro de dossier
         if not self.pk and not self.numero_dossier:
             super().save(*args, **kwargs)
 
-            self.numero_dossier = f"PAT-{self.pk:04d}"
+            annee = self.date_creation.year
+            self.numero_dossier = f"BKD-{annee}-{self.pk:05d}"
 
             super().save(update_fields=['numero_dossier'])
             return
 
         super().save(*args, **kwargs)
-
     def __str__(self):
         return f"{self.numero_dossier} - {self.nom} {self.prenom}"
 

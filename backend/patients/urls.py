@@ -19,4 +19,11 @@ urlpatterns = [
         ConsulterDossierMedicalView.as_view(),
         name='consulter-dossier-medical'
     ),
+
+    # US04 : Enregistrer un patient
+    path(
+        'patients/enregistrer/',
+        EnregistrerPatientView.as_view(),
+        name='enregistrer-patient'
+    ),
 ]
