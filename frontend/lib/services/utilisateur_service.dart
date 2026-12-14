@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class UtilisateurService {
-  static const String baseUrl = 'http://127.0.0.1:8080/api';
+  static const String baseUrl = 'http://127.0.0.1:8000/api';
 
   String? _authToken;
 
@@ -16,6 +16,24 @@ class UtilisateurService {
           'Authorization': 'Basic $_authToken',
       };
 
+  // ==============================
+  // UTILISATEURS
+  // ==============================
+  Future<Map<String, dynamic>> obtenirMonProfil() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/utilisateurs/moi/'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    }
+
+    throw Exception(
+      'Impossible de récupérer le profil : ${response.body}',
+    );
+  }
+  
   Future<List<dynamic>> obtenirUtilisateurs() async {
     final response = await http.get(
       Uri.parse('$baseUrl/utilisateurs/'),
@@ -26,7 +44,7 @@ class UtilisateurService {
       return jsonDecode(utf8.decode(response.bodyBytes));
     }
 
-    throw Exception('Impossible de charger les utilisateurs : ${response.body}');
+    throw Exception('Impossible de charger les utilisateurs.');
   }
 
   Future<void> creerUtilisateur(Map<String, dynamic> donnees) async {
@@ -54,5 +72,43 @@ class UtilisateurService {
     if (response.statusCode != 200) {
       throw Exception('Erreur de modification : ${response.body}');
     }
+  }
+
+  // ==============================
+  // PATIENTS — US02
+  // ==============================
+
+  Future<List<dynamic>> obtenirPatients() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/patients/'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    }
+
+    throw Exception(
+      'Impossible de charger les patients : ${response.body}',
+    );
+  }
+
+  // ==============================
+  // DOSSIER MÉDICAL — US02
+  // ==============================
+
+  Future<Map<String, dynamic>> obtenirDossierMedical(int id) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/patients/$id/dossier/'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    }
+
+    throw Exception(
+      'Impossible de charger le dossier médical : ${response.body}',
+    );
   }
 }

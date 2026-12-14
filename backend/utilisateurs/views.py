@@ -1,6 +1,10 @@
 from rest_framework import generics, permissions
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
 from django.contrib.auth.models import User
+
 from audit.models import JournalAudit
 from .serializers import UtilisateurSerializer
 
@@ -59,7 +63,6 @@ class ModificationUtilisateurView(generics.RetrieveUpdateAPIView):
 
     def perform_update(self, serializer):
         ancien_etat = serializer.instance.is_active
-
         utilisateur = serializer.save()
 
         if ancien_etat != utilisateur.is_active:
@@ -75,7 +78,9 @@ class ModificationUtilisateurView(generics.RetrieveUpdateAPIView):
             )
         else:
             action = "MODIFICATION_COMPTE"
-            description = f"Modification du compte {utilisateur.username}."
+            description = (
+                f"Modification du compte {utilisateur.username}."
+            )
 
         JournalAudit.objects.create(
             utilisateur=self.request.user,
@@ -83,3 +88,31 @@ class ModificationUtilisateurView(generics.RetrieveUpdateAPIView):
             description=description,
             adresse_ip=self.request.META.get('REMOTE_ADDR')
         )
+
+
+class MonProfilView(APIView):
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        utilisateur = request.user
+        groupe = utilisateur.groups.first()
+
+        role = groupe.name if groupe else None
+
+        if utilisateur.is_superuser:
+            role = "Administrateur"
+
+        try:
+            telephone = utilisateur.profil_utilisateur.telephone
+        except Exception:
+            telephone = ""
+
+        return Response({
+            "id": utilisateur.id,
+            "username": utilisateur.username,
+            "first_name": utilisateur.first_name,
+            "last_name": utilisateur.last_name,
+            "role": role,
+            "telephone": telephone,
+        })

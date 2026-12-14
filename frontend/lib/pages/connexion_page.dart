@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/utilisateur_service.dart';
 import 'gestion_utilisateurs_page.dart';
+import 'dossiers_medicaux/liste_patients_page.dart';
 
 class ConnexionPage extends StatefulWidget {
   const ConnexionPage({super.key});
@@ -19,26 +20,59 @@ class _ConnexionPageState extends State<ConnexionPage> {
   bool chargement = false;
   bool masquerMotDePasse = true;
 
+  // ==========================================
+  // CONNEXION ET REDIRECTION SELON LE RÔLE
+  // ==========================================
   Future<void> connecter() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => chargement = true);
+    setState(() {
+      chargement = true;
+    });
 
     try {
+      // Authentification auprès du backend.
       service.definirAuthentification(
         _usernameController.text.trim(),
         _passwordController.text,
       );
 
-      // Vérifier les identifiants auprès du backend.
-      await service.obtenirUtilisateurs();
+      // Récupération du profil connecté.
+      final profil = await service.obtenirMonProfil();
 
       if (!mounted) return;
 
+      final role = profil['role']?.toString();
+
+      Widget? destination;
+
+      // Administrateur
+      if (role == 'Administrateur') {
+        destination = GestionUtilisateursPage(service: service);
+      }
+      // Médecin et Sage-femme
+      else if (role == 'Médecin' || role == 'Sage-femme') {
+        destination = ListePatientsPage(service: service);
+      }
+
+      // Si le rôle n'a pas encore d'espace disponible.
+      if (destination == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Votre rôle ($role) ne dispose pas encore d’un espace disponible.',
+            ),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+
+      // Redirection vers l'espace correspondant.
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => GestionUtilisateursPage(service: service),
+          builder: (_) => destination!,
         ),
       );
     } catch (e) {
@@ -47,18 +81,23 @@ class _ConnexionPageState extends State<ConnexionPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Connexion impossible. Vérifiez vos identifiants ou vos droits.',
+            'Connexion impossible. Vérifiez vos identifiants.',
           ),
           backgroundColor: Colors.red,
         ),
       );
     } finally {
       if (mounted) {
-        setState(() => chargement = false);
+        setState(() {
+          chargement = false;
+        });
       }
     }
   }
 
+  // ==========================================
+  // LIBÉRATION DES CONTRÔLEURS
+  // ==========================================
   @override
   void dispose() {
     _usernameController.dispose();
@@ -66,6 +105,9 @@ class _ConnexionPageState extends State<ConnexionPage> {
     super.dispose();
   }
 
+  // ==========================================
+  // INTERFACE DE CONNEXION
+  // ==========================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -95,7 +137,9 @@ class _ConnexionPageState extends State<ConnexionPage> {
                           color: Color(0xFF087F5B),
                         ),
                       ),
+
                       const SizedBox(height: 18),
+
                       const Text(
                         'SiraSanté',
                         style: TextStyle(
@@ -104,14 +148,18 @@ class _ConnexionPageState extends State<ConnexionPage> {
                           color: Color(0xFF087F5B),
                         ),
                       ),
+
                       const SizedBox(height: 8),
+
                       const Text(
                         'Système de gestion du CSCOM Benkadi',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey),
                       ),
+
                       const SizedBox(height: 30),
 
+                      // IDENTIFIANT
                       TextFormField(
                         controller: _usernameController,
                         decoration: const InputDecoration(
@@ -128,6 +176,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
                       const SizedBox(height: 18),
 
+                      // MOT DE PASSE
                       TextFormField(
                         controller: _passwordController,
                         obscureText: masquerMotDePasse,
@@ -157,6 +206,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
                       const SizedBox(height: 25),
 
+                      // BOUTON DE CONNEXION
                       SizedBox(
                         width: double.infinity,
                         height: 48,

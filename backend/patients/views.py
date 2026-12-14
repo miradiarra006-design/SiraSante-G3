@@ -49,7 +49,23 @@ class EnregistrerPatientView(generics.CreateAPIView):
         IsAuthenticated,
         EstAgentAccueil,
     ]
+# ==========================================
+# LISTE DES PATIENTS — US02
+# ==========================================
 
+class ListePatientsMedicalView(generics.ListAPIView):
+    """
+    Liste des patients accessible aux médecins
+    et aux sages-femmes.
+    """
+
+    queryset = Patient.objects.all().order_by('-date_creation')
+    serializer_class = PatientSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        PeutConsulterDossierMedical,
+    ]
 
 # ==========================================
 # CONSULTATION DOSSIER MÉDICAL — US02

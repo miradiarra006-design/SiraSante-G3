@@ -1,7 +1,8 @@
 from django.urls import path
 from .views import (
     GestionUtilisateursView,
-    ModificationUtilisateurView
+    ModificationUtilisateurView,
+    MonProfilView,
 )
 
 urlpatterns = [
@@ -16,4 +17,11 @@ urlpatterns = [
         ModificationUtilisateurView.as_view(),
         name='modification-utilisateur'
     ),
+
+    path(
+    'utilisateurs/moi/',
+    MonProfilView.as_view(),
+    name='mon-profil'
+),
+
 ]
