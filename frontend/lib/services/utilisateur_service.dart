@@ -102,6 +102,17 @@ class UtilisateurService {
       'Impossible de charger les utilisateurs : ${response.body}',
     );
   }
+  Future<Map<String, dynamic>> obtenirMonProfil() async {
+  final response = await _get(
+    Uri.parse('$baseUrl/utilisateurs/moi/'),
+  );
+
+  if (response.statusCode == 200) {
+    return _lireJson(response);
+  }
+
+  throw Exception('Impossible de récupérer mon profil.');
+}
 
   Future<void> creerUtilisateur(Map<String, dynamic> donnees) async {
     final response = await _envoyer(
@@ -173,6 +184,29 @@ class UtilisateurService {
       'Erreur lors de la recherche : ${response.body}',
     );
   }
+  Future<List<dynamic>> obtenirPatients() async {
+  final response = await _get(
+    Uri.parse('$baseUrl/patients/'),
+  );
+
+  if (response.statusCode == 200) {
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  throw Exception('Impossible de charger les patients.');
+}
+
+Future<Map<String, dynamic>> obtenirDossierMedical(int id) async {
+  final response = await _get(
+    Uri.parse('$baseUrl/patients/$id/dossier/'),
+  );
+
+  if (response.statusCode == 200) {
+    return _lireJson(response);
+  }
+
+  throw Exception('Impossible de charger le dossier médical.');
+}
 
   // ==========================================
   // OUTILS RÉSEAU

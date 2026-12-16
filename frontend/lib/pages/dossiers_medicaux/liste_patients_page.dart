@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
+
+import '../../services/utilisateur_service.dart';
 import 'detail_dossier_page.dart';
+
 class ListePatientsPage extends StatefulWidget {
-  const ListePatientsPage({super.key});
+  final UtilisateurService service;
+
+  const ListePatientsPage({
+    super.key,
+    required this.service,
+  });
 
   @override
   State<ListePatientsPage> createState() => _ListePatientsPageState();
@@ -13,40 +21,56 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
   final Color vertMedical = const Color(0xFF087F5B);
 
-  final List<Map<String, dynamic>> patients = [
-    {
-      'numero': 'PAT-0001',
-      'nom': 'Diarra',
-      'prenom': 'Aminata',
-      'sexe': 'Féminin',
-      'age': 28,
-      'telephone': '76 00 00 01',
-    },
-    {
-      'numero': 'PAT-0002',
-      'nom': 'Traoré',
-      'prenom': 'Moussa',
-      'sexe': 'Masculin',
-      'age': 35,
-      'telephone': '70 00 00 02',
-    },
-    {
-      'numero': 'PAT-0003',
-      'nom': 'Coulibaly',
-      'prenom': 'Fatoumata',
-      'sexe': 'Féminin',
-      'age': 42,
-      'telephone': '66 00 00 03',
-    },
-    {
-      'numero': 'PAT-0004',
-      'nom': 'Touré',
-      'prenom': 'Ibrahim',
-      'sexe': 'Masculin',
-      'age': 19,
-      'telephone': '75 00 00 04',
-    },
-  ];
+  List<Map<String, dynamic>> patients = [];
+
+  bool chargement = true;
+  String? erreur;
+
+  @override
+  void initState() {
+    super.initState();
+    chargerPatients();
+  }
+
+  Future<void> chargerPatients() async {
+    setState(() {
+      chargement = true;
+      erreur = null;
+    });
+
+    try {
+      final resultats = await widget.service.obtenirPatients();
+
+      if (!mounted) return;
+
+      setState(() {
+        patients = resultats.map((patient) {
+          final sexe = patient['sexe']?.toString();
+
+          return {
+            ...Map<String, dynamic>.from(patient),
+            'numero': patient['numero_dossier'] ?? '',
+            'sexe': sexe == 'F'
+                ? 'Féminin'
+                : sexe == 'M'
+                    ? 'Masculin'
+                    : 'Non renseigné',
+            'age': patient['age'] ?? 'Non renseigné',
+            'telephone': patient['telephone'] ?? 'Non renseigné',
+          };
+        }).toList();
+
+        chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        erreur = e.toString();
+        chargement = false;
+      });
+    }
+  }
 
   List<Map<String, dynamic>> get patientsFiltres {
     final recherche = rechercheController.text.toLowerCase().trim();
@@ -57,9 +81,11 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
     return patients.where((patient) {
       final nomComplet =
-          '${patient['prenom']} ${patient['nom']}'.toLowerCase();
+          '${patient['prenom'] ?? ''} ${patient['nom'] ?? ''}'
+              .toLowerCase();
 
-      final numero = patient['numero'].toLowerCase();
+      final numero =
+          patient['numero']?.toString().toLowerCase() ?? '';
 
       return nomComplet.contains(recherche) ||
           numero.contains(recherche);
@@ -76,11 +102,9 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7F6),
-
       body: SafeArea(
         child: Column(
           children: [
-            // EN-TÊTE
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(22),
@@ -91,7 +115,6 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                   bottomRight: Radius.circular(24),
                 ),
               ),
-
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -113,9 +136,7 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 25),
-
                   const Text(
                     'Dossiers médicaux',
                     style: TextStyle(
@@ -124,9 +145,7 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 6),
-
                   Text(
                     'Rechercher et consulter les dossiers des patients',
                     style: TextStyle(
@@ -138,15 +157,12 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
               ),
             ),
 
-            // CONTENU
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(20),
-
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // STATISTIQUE
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
@@ -154,7 +170,6 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                       ),
-
                       child: Row(
                         children: [
                           CircleAvatar(
@@ -166,9 +181,7 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                               size: 27,
                             ),
                           ),
-
                           const SizedBox(width: 15),
-
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -179,9 +192,7 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                                   fontSize: 13,
                                 ),
                               ),
-
                               const SizedBox(height: 4),
-
                               Text(
                                 '${patients.length}',
                                 style: TextStyle(
@@ -208,21 +219,17 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
                     const SizedBox(height: 12),
 
-                    // BARRE DE RECHERCHE
                     TextField(
                       controller: rechercheController,
-
                       onChanged: (value) {
                         setState(() {});
                       },
-
                       decoration: InputDecoration(
                         hintText: 'Nom ou numéro de dossier...',
                         prefixIcon: Icon(
                           Icons.search,
                           color: vertMedical,
                         ),
-
                         suffixIcon: IconButton(
                           icon: const Icon(Icons.close),
                           onPressed: () {
@@ -230,10 +237,8 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                             setState(() {});
                           },
                         ),
-
                         filled: true,
                         fillColor: Colors.white,
-
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -243,7 +248,6 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
                     const SizedBox(height: 22),
 
-                    // TITRE DE LA LISTE
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -254,7 +258,6 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         Text(
                           '${patientsFiltres.length} résultat(s)',
                           style: TextStyle(
@@ -267,40 +270,8 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
                     const SizedBox(height: 14),
 
-                    // LISTE DES PATIENTS
                     Expanded(
-                      child: patientsFiltres.isEmpty
-                          ? const Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.search_off,
-                                    size: 55,
-                                    color: Colors.grey,
-                                  ),
-                                  SizedBox(height: 12),
-                                  Text(
-                                    'Aucun patient trouvé.',
-                                    style: TextStyle(
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : ListView.builder(
-                              itemCount: patientsFiltres.length,
-
-                              itemBuilder: (context, index) {
-                                final patient = patientsFiltres[index];
-
-                                return CartePatient(
-                                  patient: patient,
-                                  vertMedical: vertMedical,
-                                );
-                              },
-                            ),
+                      child: construireListe(),
                     ),
                   ],
                 ),
@@ -308,6 +279,74 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget construireListe() {
+    if (chargement) {
+      return Center(
+        child: CircularProgressIndicator(
+          color: vertMedical,
+        ),
+      );
+    }
+
+    if (erreur != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline,
+              size: 50,
+              color: Colors.red,
+            ),
+            const SizedBox(height: 12),
+            const Text('Impossible de charger les patients.'),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: chargerPatients,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Réessayer'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (patientsFiltres.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off,
+              size: 55,
+              color: Colors.grey,
+            ),
+            SizedBox(height: 12),
+            Text(
+              'Aucun patient trouvé.',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: chargerPatients,
+      child: ListView.builder(
+        itemCount: patientsFiltres.length,
+        itemBuilder: (context, index) {
+          final patient = patientsFiltres[index];
+
+          return CartePatient(
+            patient: patient,
+            vertMedical: vertMedical,
+          );
+        },
       ),
     );
   }
@@ -327,9 +366,7 @@ class CartePatient extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-
       padding: const EdgeInsets.all(16),
-
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
@@ -337,7 +374,6 @@ class CartePatient extends StatelessWidget {
           color: const Color(0xFFE8EEEA),
         ),
       ),
-
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -352,25 +388,21 @@ class CartePatient extends StatelessWidget {
                   size: 27,
                 ),
               ),
-
               const SizedBox(width: 12),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${patient['prenom']} ${patient['nom']}',
+                      '${patient['prenom'] ?? ''} ${patient['nom'] ?? ''}',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     const SizedBox(height: 4),
-
                     Text(
-                      patient['numero'],
+                      patient['numero']?.toString() ?? '',
                       style: TextStyle(
                         color: vertMedical,
                         fontSize: 12,
@@ -392,22 +424,16 @@ class CartePatient extends StatelessWidget {
                 size: 17,
                 color: Colors.grey,
               ),
-
               const SizedBox(width: 7),
-
               Text('${patient['age']} ans'),
-
               const SizedBox(width: 20),
-
               const Icon(
                 Icons.person_outline,
                 size: 17,
                 color: Colors.grey,
               ),
-
               const SizedBox(width: 7),
-
-              Text(patient['sexe']),
+              Text(patient['sexe']?.toString() ?? ''),
             ],
           ),
 
@@ -420,10 +446,8 @@ class CartePatient extends StatelessWidget {
                 size: 17,
                 color: Colors.grey,
               ),
-
               const SizedBox(width: 7),
-
-              Text(patient['telephone']),
+              Text(patient['telephone']?.toString() ?? ''),
             ],
           ),
 
@@ -432,21 +456,18 @@ class CartePatient extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-            onPressed: () {
-              Navigator.push(
-                context,
-             MaterialPageRoute(
-              builder: (context) => DetailDossierPage(
-                patient: patient,
-             ),
-           ),
-         );
-       },
-
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => DetailDossierPage(
+                      patient: patient,
+                    ),
+                  ),
+                );
+              },
               icon: const Icon(Icons.folder_open_outlined),
-
               label: const Text('Consulter le dossier'),
-
               style: OutlinedButton.styleFrom(
                 foregroundColor: vertMedical,
                 side: BorderSide(color: vertMedical),
