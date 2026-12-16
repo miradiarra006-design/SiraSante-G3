@@ -1,25 +1,51 @@
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from django.contrib.auth.models import User
 
 from audit.models import JournalAudit
+
+from .permissions import PeutGererUtilisateurs
+from .roles import construire_profil, est_administrateur
 from .serializers import UtilisateurSerializer
 
 
-def est_administrateur(user):
-    return (
-        user.is_superuser
-        or user.groups.filter(name='Administrateur').exists()
-    )
+class ProfilView(APIView):
+    """
+    Profil complet du compte connecté :
+    rôle, tableau de bord et modules autorisés.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        profil = construire_profil(request.user)
+
+        if profil is None:
+            return Response(
+                {
+                    "detail": (
+                        "Aucun rôle n'est attribué à ce compte. "
+                        "Contactez l'administrateur."
+                    ),
+                    "code": "sans_role",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        return Response(profil)
 
 
 class GestionUtilisateursView(generics.ListCreateAPIView):
 
     serializer_class = UtilisateurSerializer
-    permission_classes = [permissions.IsAuthenticated]
+
+    permission_classes = [
+        permissions.IsAuthenticated,
+        PeutGererUtilisateurs,
+    ]
 
     def get_queryset(self):
         if not est_administrateur(self.request.user):
@@ -51,7 +77,11 @@ class GestionUtilisateursView(generics.ListCreateAPIView):
 class ModificationUtilisateurView(generics.RetrieveUpdateAPIView):
 
     serializer_class = UtilisateurSerializer
-    permission_classes = [permissions.IsAuthenticated]
+
+    permission_classes = [
+        permissions.IsAuthenticated,
+        PeutGererUtilisateurs,
+    ]
 
     def get_queryset(self):
         if not est_administrateur(self.request.user):

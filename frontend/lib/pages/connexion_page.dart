@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../services/utilisateur_service.dart';
-import 'gestion_utilisateurs_page.dart';
-import 'dossiers_medicaux/liste_patients_page.dart';
-import 'enregistrer_patient_page.dart';
+import 'tableau_bord_page.dart';
 
 class ConnexionPage extends StatefulWidget {
   const ConnexionPage({super.key});
@@ -20,94 +19,66 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
   bool chargement = false;
   bool masquerMotDePasse = true;
+  String? erreur;
 
-  // ==========================================
-  // CONNEXION ET REDIRECTION SELON LE RÔLE
-  // ==========================================
   Future<void> connecter() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
       chargement = true;
+      erreur = null;
     });
+
+    final username = _usernameController.text.trim();
 
     try {
       service.definirAuthentification(
-        _usernameController.text.trim(),
+        username,
         _passwordController.text,
       );
 
-      final profil = await service.obtenirMonProfil();
+      // Valide les identifiants ET récupère le rôle décidé par Django.
+      final profil = await service.chargerProfil();
 
       if (!mounted) return;
 
-      final role = profil['role']?.toString();
-
-      Widget? destination;
-
-      // Administrateur
-      if (role == 'Administrateur') {
-        destination = GestionUtilisateursPage(
-          service: service,
-        );
-      }
-      // Médecin et Sage-femme
-      else if (role == 'Médecin' || role == 'Sage-femme') {
-        destination = ListePatientsPage(
-          service: service,
-        );
-      }
-      // Agent d'accueil — US04
-      else if (role == "Agent d'accueil") {
-        destination = EnregistrerPatientPage(
-          service: service,
-        );
-      }
-
-      // Vérification du rôle
-      if (destination == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Votre rôle ($role) ne dispose pas encore '
-              'd’un espace disponible.',
-            ),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        return;
-      }
-
-      // Redirection
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => destination!,
+          builder: (_) => TableauBordPage(
+            service: service,
+            profil: profil,
+          ),
         ),
       );
-    } catch (e) {
+    } on ErreurProfil catch (e) {
+      service.oublierProfil();
+
       if (!mounted) return;
 
+      setState(() => erreur = e.message);
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Connexion impossible. Vérifiez vos identifiants.',
-          ),
+        SnackBar(
+          content: Text(e.message),
           backgroundColor: Colors.red,
         ),
       );
+    } catch (e) {
+      service.oublierProfil();
+
+      if (!mounted) return;
+
+      setState(() {
+        erreur = 'Connexion impossible : $e';
+      });
     } finally {
       if (mounted) {
-        setState(() {
-          chargement = false;
-        });
+        setState(() => chargement = false);
       }
     }
   }
 
-  // ==========================================
-  // LIBÉRATION DES CONTRÔLEURS
-  // ==========================================
   @override
   void dispose() {
     _usernameController.dispose();
@@ -115,13 +86,9 @@ class _ConnexionPageState extends State<ConnexionPage> {
     super.dispose();
   }
 
-  // ==========================================
-  // INTERFACE DE CONNEXION
-  // ==========================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F6),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -148,9 +115,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
                           color: Color(0xFF087F5B),
                         ),
                       ),
-
                       const SizedBox(height: 18),
-
                       const Text(
                         'SiraSanté',
                         style: TextStyle(
@@ -159,24 +124,20 @@ class _ConnexionPageState extends State<ConnexionPage> {
                           color: Color(0xFF087F5B),
                         ),
                       ),
-
                       const SizedBox(height: 8),
-
                       const Text(
                         'Système de gestion du CSCOM Benkadi',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey),
                       ),
-
                       const SizedBox(height: 30),
 
-                      // IDENTIFIANT
                       TextFormField(
                         controller: _usernameController,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Identifiant',
                           prefixIcon: Icon(Icons.person_outline),
-                          border: OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -188,18 +149,20 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
                       const SizedBox(height: 18),
 
-                      // MOT DE PASSE
                       TextFormField(
                         controller: _passwordController,
                         obscureText: masquerMotDePasse,
+                        onFieldSubmitted: (_) {
+                          if (!chargement) connecter();
+                        },
                         decoration: InputDecoration(
                           labelText: 'Mot de passe',
                           prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
                             onPressed: () {
                               setState(() {
-                                masquerMotDePasse = !masquerMotDePasse;
+                                masquerMotDePasse =
+                                    !masquerMotDePasse;
                               });
                             },
                             icon: Icon(
@@ -217,9 +180,42 @@ class _ConnexionPageState extends State<ConnexionPage> {
                         },
                       ),
 
+                      if (erreur != null) ...[
+                        const SizedBox(height: 18),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFEBEE),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: const Color(0xFFFFCDD2),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  erreur!,
+                                  style: const TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       const SizedBox(height: 25),
 
-                      // BOUTON DE CONNEXION
                       SizedBox(
                         width: double.infinity,
                         height: 48,
@@ -233,8 +229,13 @@ class _ConnexionPageState extends State<ConnexionPage> {
                             ),
                           ),
                           child: chargement
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white,
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2.5,
+                                  ),
                                 )
                               : const Text(
                                   'Se connecter',

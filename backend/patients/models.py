@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
 
 
 # ==========================================
@@ -46,17 +47,32 @@ class Patient(models.Model):
     )
 
     date_creation = models.DateTimeField(auto_now_add=True)
+
     def save(self, *args, **kwargs):
         if not self.pk and not self.numero_dossier:
             super().save(*args, **kwargs)
 
-            annee = self.date_creation.year
-            self.numero_dossier = f"BKD-{annee}-{self.pk:05d}"
+            annee = timezone.now().year
+
+            dernier_patient = Patient.objects.filter(
+                numero_dossier__startswith=f"BKD-{annee}-"
+            ).order_by('-id').first()
+
+            if dernier_patient:
+                dernier_numero = int(
+                    dernier_patient.numero_dossier.split('-')[-1]
+                )
+                nouveau_numero = dernier_numero + 1
+            else:
+                nouveau_numero = 1
+
+            self.numero_dossier = f"BKD-{annee}-{nouveau_numero:05d}"
 
             super().save(update_fields=['numero_dossier'])
             return
 
         super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.numero_dossier} - {self.nom} {self.prenom}"
 
