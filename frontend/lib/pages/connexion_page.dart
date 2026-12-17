@@ -1,81 +1,40 @@
 import 'package:flutter/material.dart';
-
 import '../services/utilisateur_service.dart';
+import '../widgets/app_shell.dart';
+import 'dossiers_medicaux/liste_patients_page.dart';
+import 'gestion_utilisateurs_page.dart';
 import 'tableau_bord_page.dart';
 
 class ConnexionPage extends StatefulWidget {
-  const ConnexionPage({super.key});
+  final UtilisateurService? service;
+  final String? username;
+
+  const ConnexionPage({
+    super.key,
+    this.service,
+    this.username,
+  });
 
   @override
   State<ConnexionPage> createState() => _ConnexionPageState();
 }
 
 class _ConnexionPageState extends State<ConnexionPage> {
+  late final UtilisateurService _service =
+      widget.service ?? UtilisateurService();
+
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  final UtilisateurService service = UtilisateurService();
+  bool _chargement = false;
+  bool _motDePasseVisible = false;
 
-  bool chargement = false;
-  bool masquerMotDePasse = true;
-  String? erreur;
-
-  Future<void> connecter() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      chargement = true;
-      erreur = null;
-    });
-
-    final username = _usernameController.text.trim();
-
-    try {
-      service.definirAuthentification(
-        username,
-        _passwordController.text,
-      );
-
-      // Valide les identifiants ET récupère le rôle décidé par Django.
-      final profil = await service.chargerProfil();
-
-      if (!mounted) return;
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => TableauBordPage(
-            service: service,
-            profil: profil,
-          ),
-        ),
-      );
-    } on ErreurProfil catch (e) {
-      service.oublierProfil();
-
-      if (!mounted) return;
-
-      setState(() => erreur = e.message);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } catch (e) {
-      service.oublierProfil();
-
-      if (!mounted) return;
-
-      setState(() {
-        erreur = 'Connexion impossible : $e';
-      });
-    } finally {
-      if (mounted) {
-        setState(() => chargement = false);
-      }
+  @override
+  void initState() {
+    super.initState();
+    if (widget.username != null && widget.username!.trim().isNotEmpty) {
+      _usernameController.text = widget.username!.trim();
     }
   }
 
@@ -86,168 +45,304 @@ class _ConnexionPageState extends State<ConnexionPage> {
     super.dispose();
   }
 
+  void _afficherErreur(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: const Color(0xFFC0392B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _seConnecter() async {
+    FocusScope.of(context).unfocus();
+
+    if (!_formKey.currentState!.validate()) return;
+
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+
+    setState(() => _chargement = true);
+
+    try {
+      _service.definirAuthentification(username, password);
+      final profil = await _service.obtenirMonProfil();
+
+      if (!mounted) return;
+
+      final role = (profil['role'] ?? '').toString().trim();
+      final roleNormalise = role.toLowerCase();
+
+      Widget destination;
+      if (roleNormalise == 'administrateur' || roleNormalise == 'admin') {
+        destination = GestionUtilisateursPage(
+          service: _service,
+          username: username,
+          role: role.isEmpty ? 'Administrateur' : role,
+        );
+      } else if (roleNormalise == 'médecin' ||
+          roleNormalise == 'medecin' ||
+          roleNormalise == 'sage-femme' ||
+          roleNormalise == 'sage femme') {
+        destination = ListePatientsPage(service: _service);
+      } else {
+        destination = TableauBordPage(
+          service: _service,
+          username: username,
+          role: role.isEmpty ? "Agent d'accueil" : role,
+        );
+      }
+
+      setState(() => _chargement = false);
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => destination),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _chargement = false);
+      _afficherErreur(e.toString());
+    }
+  }
+
+  InputDecoration _decorationChamp({
+    required String label,
+    required IconData icone,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(color: AppColors.texteSecondaire),
+      prefixIcon: Icon(icone, color: AppColors.bleuMoyen),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: const Color(0xFFF7FAFD),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 18,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.bordure),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.bordure),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: AppColors.bleuMoyen,
+          width: 1.6,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFD9534F)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: Color(0xFFD9534F),
+          width: 1.6,
+        ),
+      ),
+    );
+  }
+
+  Widget _construireCarte() {
+    return Container(
+      width: 430,
+      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 34),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 30,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Center(
+              child: SiraSanteLogo(
+                size: 64,
+                heartColor: AppColors.bleu,
+                silhouetteColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'SiraSanté',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: AppColors.bleuFonce,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'CSCOM Benkadi',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.texteSecondaire,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 28),
+            const Text(
+              'Connexion',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: AppColors.texte,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Accédez à votre espace de travail.',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.texteSecondaire,
+              ),
+            ),
+            const SizedBox(height: 18),
+            TextFormField(
+              controller: _usernameController,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username],
+              decoration: _decorationChamp(
+                label: "Nom d'utilisateur",
+                icone: Icons.person_outline,
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return "Le nom d'utilisateur est obligatoire.";
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: !_motDePasseVisible,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              onFieldSubmitted: (_) {
+                if (!_chargement) _seConnecter();
+              },
+              decoration: _decorationChamp(
+                label: 'Mot de passe',
+                icone: Icons.lock_outline,
+                suffixIcon: IconButton(
+                  tooltip: _motDePasseVisible
+                      ? 'Masquer le mot de passe'
+                      : 'Afficher le mot de passe',
+                  onPressed: () {
+                    setState(() {
+                      _motDePasseVisible = !_motDePasseVisible;
+                    });
+                  },
+                  icon: Icon(
+                    _motDePasseVisible
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: AppColors.texteSecondaire,
+                  ),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Le mot de passe est obligatoire.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _chargement ? null : _seConnecter,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.bleu,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: AppColors.bleu.withValues(
+                    alpha: 0.6,
+                  ),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: _chargement
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Se connecter',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              elevation: 4,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(30),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    children: [
-                      const CircleAvatar(
-                        radius: 38,
-                        backgroundColor: Color(0xFFE0F2EA),
-                        child: Icon(
-                          Icons.local_hospital,
-                          size: 42,
-                          color: Color(0xFF087F5B),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'SiraSanté',
-                        style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF087F5B),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Système de gestion du CSCOM Benkadi',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                      const SizedBox(height: 30),
-
-                      TextFormField(
-                        controller: _usernameController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Identifiant',
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Veuillez saisir votre identifiant.';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: masquerMotDePasse,
-                        onFieldSubmitted: (_) {
-                          if (!chargement) connecter();
-                        },
-                        decoration: InputDecoration(
-                          labelText: 'Mot de passe',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            onPressed: () {
-                              setState(() {
-                                masquerMotDePasse =
-                                    !masquerMotDePasse;
-                              });
-                            },
-                            icon: Icon(
-                              masquerMotDePasse
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                            ),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Veuillez saisir votre mot de passe.';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      if (erreur != null) ...[
-                        const SizedBox(height: 18),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFEBEE),
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(
-                              color: const Color(0xFFFFCDD2),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.error_outline,
-                                color: Colors.red,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  erreur!,
-                                  style: const TextStyle(
-                                    color: Colors.red,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 25),
-
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: chargement ? null : connecter,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF087F5B),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: chargement
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.5,
-                                  ),
-                                )
-                              : const Text(
-                                  'Se connecter',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ],
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF143F6E),
+              Color(0xFF0B2442),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _construireCarte(),
+                  const SizedBox(height: 18),
+                  Text(
+                    '© ${DateTime.now().year} SiraSanté — CSCOM Benkadi',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

@@ -1,374 +1,263 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../services/utilisateur_service.dart';
-import 'enregistrement_patient_page.dart';
+import '../widgets/app_shell.dart';
 
+/// Contenu de la page « Recherche d'un patient ».
+///
+/// Ce widget est prévu pour être affiché à l'intérieur de [AppShell] :
+/// il ne contient donc ni Scaffold ni AppBar.
 class RecherchePatientPage extends StatefulWidget {
   final UtilisateurService service;
-
-  /// Vrai uniquement pour les rôles autorisés à créer un patient
-  /// (agent d'accueil, administrateur). Le backend revérifie ce droit.
-  final bool peutEnregistrer;
+  final VoidCallback onNouveauPatient;
 
   const RecherchePatientPage({
     super.key,
     required this.service,
-    this.peutEnregistrer = false,
+    required this.onNouveauPatient,
   });
 
   @override
-  State<RecherchePatientPage> createState() =>
-      _RecherchePatientPageState();
+  State<RecherchePatientPage> createState() => RecherchePatientPageState();
 }
 
-class _RecherchePatientPageState extends State<RecherchePatientPage> {
-  final TextEditingController _telephoneController =
-      TextEditingController();
+class RecherchePatientPageState extends State<RecherchePatientPage> {
+  final TextEditingController _rechercheController = TextEditingController();
 
-  static const Color bleu = Color(0xFF123B68);
-  static const Color bleuClair = Color(0xFFE8F3FC);
-  static const Color fond = Color(0xFFF4F8FC);
+  List<Map<String, dynamic>> _patients = <Map<String, dynamic>>[];
+  bool _chargement = true;
+  String? _erreur;
+  String _requete = '';
+  String _ongletActif = 'Tous';
+  int _numeroChargement = 0;
 
-  String recherche = '';
-  String ongletActif = 'Tous';
-
-  // Les données seront remplacées par celles du backend Django.
-  List<Map<String, String>> patients = [];
-
-bool chargement = false;
-bool rechercheEffectuee = false;
-String? erreur;
-
-  List<Map<String, String>> get resultats {
-    if (recherche.isEmpty) {
-      return patients;
-    }
-
-    return patients.where((patient) {
-      return patient['telephone'] == recherche;
-    }).toList();
+  @override
+  void initState() {
+    super.initState();
+    _chargerPatients(initial: true);
   }
 
   @override
   void dispose() {
-    _telephoneController.dispose();
+    _rechercheController.dispose();
     super.dispose();
   }
-Future<void> rechercherPatient() async {
-  final telephone = _telephoneController.text.trim();
 
-  if (telephone.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Veuillez saisir un numéro de téléphone.'),
-      ),
-    );
-    return;
+  /// Permet au tableau de bord de recharger la liste après un enregistrement.
+  Future<void> rafraichir() => _chargerPatients();
+
+  Future<void> _chargerPatients({bool initial = false}) async {
+    final numero = ++_numeroChargement;
+
+    if (!initial) {
+      setState(() {
+        _chargement = true;
+        _erreur = null;
+      });
+    }
+
+    try {
+      final donnees = await widget.service.obtenirPatients();
+
+      if (!mounted || numero != _numeroChargement) return;
+
+      final patients = donnees
+          .map((patient) => Map<String, dynamic>.from(patient))
+          .toList();
+
+      setState(() {
+        _patients = patients;
+        _chargement = false;
+        _erreur = null;
+      });
+    } catch (_) {
+      if (!mounted || numero != _numeroChargement) return;
+
+      setState(() {
+        _chargement = false;
+        _erreur =
+            'Impossible de charger les patients. Vérifiez la connexion puis réessayez.';
+      });
+    }
   }
 
-  if (!RegExp(r'^[0-9]{8}$').hasMatch(telephone)) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Veuillez saisir un numéro valide de 8 chiffres.',
-        ),
-      ),
-    );
-    return;
+  List<Map<String, dynamic>> get _resultatsFiltres {
+    final requete = _requete.trim().toLowerCase();
+    if (requete.isEmpty) return _patients;
+
+    final requeteSansEspaces = requete.replaceAll(RegExp(r'\s+'), '');
+
+    return _patients.where((patient) {
+      final nom = (patient['nom'] ?? '').toString().toLowerCase();
+      final prenom = (patient['prenom'] ?? '').toString().toLowerCase();
+      final telephone = (patient['telephone'] ?? '')
+          .toString()
+          .toLowerCase()
+          .replaceAll(RegExp(r'\s+'), '');
+      final dossier =
+          (patient['numero_dossier'] ?? '').toString().toLowerCase();
+      final nomComplet = '$prenom $nom';
+      final nomCompletInverse = '$nom $prenom';
+
+      if (requeteSansEspaces.isNotEmpty &&
+          telephone.contains(requeteSansEspaces)) {
+        return true;
+      }
+
+      return nom.contains(requete) ||
+          prenom.contains(requete) ||
+          dossier.contains(requete) ||
+          nomComplet.contains(requete) ||
+          nomCompletInverse.contains(requete);
+    }).toList();
   }
 
-  setState(() {
-    chargement = true;
-    erreur = null;
-    recherche = telephone;
-    ongletActif = 'Résultats';
-  });
+  List<Map<String, dynamic>> get _listeAffichee {
+    if (_ongletActif == 'Résultats') return _resultatsFiltres;
+    return _patients;
+  }
 
-  try {
-    final resultatsAPI =
-        await widget.service.rechercherPatients(telephone);
-
-    if (!mounted) return;
-
+  void _surChangementRecherche(String valeur) {
     setState(() {
-      patients = resultatsAPI;
-      rechercheEffectuee = true;
-      chargement = false;
+      _requete = valeur;
+      _ongletActif = valeur.trim().isEmpty ? 'Tous' : 'Résultats';
     });
-  } catch (e) {
-    if (!mounted) return;
+  }
 
+  void _lancerRecherche() {
+    FocusScope.of(context).unfocus();
     setState(() {
-      erreur = e.toString();
-      chargement = false;
-      rechercheEffectuee = true;
+      _requete = _rechercheController.text;
+      _ongletActif = 'Résultats';
     });
   }
-}
-  
 
-  void afficherTous() {
+  void _afficherTous() {
+    FocusScope.of(context).unfocus();
+    _rechercheController.clear();
     setState(() {
-      recherche = '';
-      ongletActif = 'Tous';
-      _telephoneController.clear();
+      _requete = '';
+      _ongletActif = 'Tous';
     });
   }
 
-  void selectionnerPatient(Map<String, String> patient) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Patient sélectionné : '
-          '${patient['prenom']} ${patient['nom']}',
-        ),
-      ),
-    );
-  }
+  void _selectionnerPatient(Map<String, dynamic> patient) {
+    final prenom = (patient['prenom'] ?? '').toString().trim();
+    final nom = (patient['nom'] ?? '').toString().trim();
+    final dossier = (patient['numero_dossier'] ?? '').toString().trim();
+    final nomComplet = [prenom, nom]
+        .where((element) => element.isNotEmpty)
+        .join(' ');
 
-  Future<void> nouveauPatient() async {
-  final resultat = await Navigator.push<bool>(
-    context,
-    MaterialPageRoute(
-      builder: (context) => EnregistrementPatientPage(
-        service: widget.service,
-      ),
-    ),
-  );
-
-  if (!mounted) return;
-
-  if (resultat == true) {
-    final telephone = _telephoneController.text.trim();
-
-    if (telephone.isNotEmpty) {
-      await rechercherPatient();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.bleu,
           content: Text(
-            'Patient enregistré avec succès.',
+            'Patient sélectionné : '
+            '${nomComplet.isEmpty ? 'Patient' : nomComplet}'
+            '${dossier.isEmpty ? '' : ' ($dossier)'}',
           ),
         ),
       );
-    }
   }
-}
+
+  String _valeur(Object? valeur) {
+    final texte = valeur?.toString().trim() ?? '';
+    return texte.isEmpty || texte == 'null' ? '—' : texte;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final liste = resultats;
+    final liste = _listeAffichee;
 
-    // Pas de Scaffold ni d'AppBar ici : cette page est affichée DANS le
-    // tableau de bord (IndexedStack). Un Scaffold imbriqué ajoutait une
-    // deuxième barre de titre sous celle du tableau de bord.
-    return ColoredBox(
-      color: fond,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Rechercher un patient',
-              style: TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 25),
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final compact = contraintes.maxWidth < 640;
 
-            // Barre de recherche
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _telephoneController,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(8),
-                    ],
-                    onSubmitted: (_) => rechercherPatient(),
-                    decoration: InputDecoration(
-                      hintText: 'Numéro de téléphone du patient',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: rechercherPatient,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: bleu,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                    ),
-                    child: const Icon(Icons.search),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 25),
-
-            // Onglets
-            Row(
-              children: [
-                _construireOnglet(
-                  'Tous',
-                  ongletActif == 'Tous',
-                  afficherTous,
-                ),
-                const SizedBox(width: 8),
-                _construireOnglet(
-                  'Résultats',
-                  ongletActif == 'Résultats',
-                  () {
-                    setState(() {
-                      ongletActif = 'Résultats';
-                    });
-                  },
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            // Tableau des patients
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  headingRowColor: WidgetStateProperty.all(
-                    const Color(0xFFF0F3F7),
-                  ),
-                  columns: const [
-                    DataColumn(label: Text('Nom')),
-                    DataColumn(label: Text('Prénom')),
-                    DataColumn(label: Text('Téléphone')),
-                    DataColumn(label: Text('N° dossier')),
-                    DataColumn(label: Text('Action')),
-                  ],
-                  rows: liste.map((patient) {
-                    return DataRow(
-                      cells: [
-                        DataCell(Text(patient['nom'] ?? '')),
-                        DataCell(Text(patient['prenom'] ?? '')),
-                        DataCell(Text(patient['telephone'] ?? '')),
-                        DataCell(
-                          Text(patient['numero_dossier'] ?? ''),
-                        ),
-                        DataCell(
-                          OutlinedButton(
-                            onPressed: () {
-                              selectionnerPatient(patient);
-                            },
-                            child: const Text('Sélectionner'),
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(compact ? 16 : 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Rechercher un patient',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.texte,
                 ),
               ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Message si aucun patient n'est trouvé
-            if (liste.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: bleuClair,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: const Color(0xFFD1E3F3),
+              const SizedBox(height: 20),
+              _construireChampRecherche(),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  _construireOnglet(
+                    'Tous',
+                    _ongletActif == 'Tous',
+                    _afficherTous,
                   ),
-                ),
-                child: Column(
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.account_circle,
-                          color: bleu,
-                          size: 32,
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Aucun résultat ?',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Aucun patient ne correspond à ce numéro.',
-                                style: TextStyle(
-                                  color: Colors.black54,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (widget.peutEnregistrer) ...[
-                      const Divider(height: 30),
-                      ElevatedButton.icon(
-                        onPressed: nouveauPatient,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Nouveau patient'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: bleu,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 28,
-                            vertical: 15,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-            if (liste.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 15),
-                child: Text(
-                  '${liste.length} patient(s) trouvé(s).',
-                  style: const TextStyle(
-                    color: Colors.black54,
+                  const SizedBox(width: 10),
+                  _construireOnglet(
+                    'Résultats',
+                    _ongletActif == 'Résultats',
+                    () {
+                      FocusScope.of(context).unfocus();
+                      setState(() => _ongletActif = 'Résultats');
+                    },
                   ),
-                ),
+                ],
               ),
-          ],
+              const SizedBox(height: 14),
+              _construireTableau(liste),
+              const SizedBox(height: 24),
+              _construireEncadreNouveauPatient(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _construireChampRecherche() {
+    return TextField(
+      controller: _rechercheController,
+      textInputAction: TextInputAction.search,
+      onChanged: _surChangementRecherche,
+      onSubmitted: (_) => _lancerRecherche(),
+      decoration: InputDecoration(
+        hintText: 'Nom, N° de dossier ou téléphone',
+        hintStyle: const TextStyle(
+          color: AppColors.texteSecondaire,
+          fontSize: 14.5,
+        ),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 18,
+        ),
+        suffixIcon: IconButton(
+          tooltip: 'Rechercher',
+          onPressed: _lancerRecherche,
+          icon: const Icon(Icons.search, color: AppColors.bleu),
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.bordure),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.bordure),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(
+            color: AppColors.bleuMoyen,
+            width: 1.6,
+          ),
         ),
       ),
     );
@@ -377,25 +266,269 @@ Future<void> rechercherPatient() async {
   Widget _construireOnglet(
     String titre,
     bool actif,
-    VoidCallback action,
+    VoidCallback onTap,
   ) {
-    return SizedBox(
-      width: 115,
-      height: 38,
-      child: ElevatedButton(
-        onPressed: action,
-        style: ElevatedButton.styleFrom(
-          elevation: 0,
-          backgroundColor: actif ? bleu : Colors.white,
-          foregroundColor: actif ? Colors.white : Colors.black87,
-          side: BorderSide(
-            color: actif ? bleu : Colors.grey.shade300,
+    return Material(
+      color: actif ? AppColors.bleu : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: actif ? AppColors.bleu : const Color(0xFFCBD5E1),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 10,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(7),
+          child: Text(
+            titre,
+            style: TextStyle(
+              color: actif ? Colors.white : AppColors.texte,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
           ),
         ),
-        child: Text(titre),
+      ),
+    );
+  }
+
+  Widget _construireTableau(List<Map<String, dynamic>> liste) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.bordure),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          if (_chargement)
+            const LinearProgressIndicator(
+              minHeight: 3,
+              backgroundColor: AppColors.bleuClair,
+              color: AppColors.bleuMoyen,
+            ),
+          if (_erreur != null)
+            _construireErreur()
+          else ...[
+            LayoutBuilder(
+              builder: (context, contraintes) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: contraintes.maxWidth,
+                    ),
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(
+                        const Color(0xFFF3F6FA),
+                      ),
+                      headingTextStyle: const TextStyle(
+                        color: AppColors.bleu,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                      dataTextStyle: const TextStyle(
+                        color: AppColors.texte,
+                        fontSize: 13.5,
+                      ),
+                      horizontalMargin: 20,
+                      columnSpacing: 28,
+                      headingRowHeight: 48,
+                      dataRowMinHeight: 54,
+                      dataRowMaxHeight: 58,
+                      dividerThickness: 0.8,
+                      columns: const [
+                        DataColumn(label: Text('Nom')),
+                        DataColumn(label: Text('Prénom')),
+                        DataColumn(label: Text('Téléphone')),
+                        DataColumn(label: Text('N° dossier')),
+                        DataColumn(label: Text('Action')),
+                      ],
+                      rows: liste.map((patient) {
+                        return DataRow(
+                          cells: [
+                            DataCell(Text(_valeur(patient['nom']))),
+                            DataCell(Text(_valeur(patient['prenom']))),
+                            DataCell(Text(_valeur(patient['telephone']))),
+                            DataCell(
+                              Text(_valeur(patient['numero_dossier'])),
+                            ),
+                            DataCell(
+                              OutlinedButton(
+                                onPressed: () =>
+                                    _selectionnerPatient(patient),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppColors.bleu,
+                                  side: const BorderSide(
+                                    color: Color(0xFFCBD5E1),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                child: const Text('Sélectionner'),
+                              ),
+                            ),
+                          ],
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (!_chargement && liste.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.people_outline,
+                      size: 40,
+                      color: Colors.grey.shade400,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _requete.trim().isNotEmpty
+                          ? 'Aucun patient trouvé pour « ${_requete.trim()} ».'
+                          : 'Aucun patient enregistré pour le moment.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.texteSecondaire,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _construireErreur() {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.error_outline,
+            size: 38,
+            color: AppColors.texteSecondaire,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _erreur!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.texteSecondaire),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _chargerPatients,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Réessayer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construireEncadreNouveauPatient() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.bleuClair,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD1E3F3)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.account_circle,
+                  color: AppColors.bleu,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'Aucun résultat ? ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.bleu,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      TextSpan(
+                        text:
+                            'Cliquez sur le bouton ci-dessous pour enregistrer un nouveau patient.',
+                        style: TextStyle(
+                          color: AppColors.texte,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 50,
+            child: ElevatedButton.icon(
+              onPressed: widget.onNouveauPatient,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(
+                'Nouveau patient',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.bleu,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

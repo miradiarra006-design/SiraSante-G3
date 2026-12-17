@@ -8,6 +8,7 @@ from .serializers import (
 )
 from utilisateurs.permissions import (
     PeutConsulterDossierMedical,
+    PeutConsulterListePatients,
     PeutEnregistrerPatient,
     PeutRechercherPatient,
 )
@@ -45,7 +46,7 @@ class ListePatientsMedicalView(generics.ListAPIView):
 
     permission_classes = [
         IsAuthenticated,
-        PeutConsulterDossierMedical,
+        PeutConsulterListePatients,
     ]
 
 # ==========================================
