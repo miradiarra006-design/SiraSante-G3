@@ -39,6 +39,12 @@ class PeutEnregistrerPatient(PermissionAction):
     action = ACTION_ENREGISTRER_PATIENT
     message = "Seul un agent d'accueil peut enregistrer un patient."
 
+class PeutConsulterListePatients(PermissionAction):
+    """Les rôles autorisés au module Patients peuvent consulter la liste."""
+
+    action = ACTION_RECHERCHER_PATIENT
+    message = "Vous n'avez pas l'autorisation de consulter la liste des patients."
+
 
 class PeutConsulterDossierMedical(PermissionAction):
     """
