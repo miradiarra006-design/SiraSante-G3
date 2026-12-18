@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/utilisateur_service.dart';
+import '../services/activite_service.dart';
 import '../widgets/app_shell.dart';
+import 'caisse/ticket_dialog.dart';
 
 /// Contenu de la page « Recherche d'un patient ».
 ///
@@ -10,10 +12,14 @@ class RecherchePatientPage extends StatefulWidget {
   final UtilisateurService service;
   final VoidCallback onNouveauPatient;
 
+  /// Vrai pour les rôles autorisés à créer un ticket (US12).
+  final bool peutCreerTicket;
+
   const RecherchePatientPage({
     super.key,
     required this.service,
     required this.onNouveauPatient,
+    this.peutCreerTicket = false,
   });
 
   @override
@@ -361,28 +367,44 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                               Text(_valeur(patient['numero_dossier'])),
                             ),
                             DataCell(
-                              OutlinedButton(
-                                onPressed: () =>
-                                    _selectionnerPatient(patient),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: AppColors.bleu,
-                                  side: const BorderSide(
-                                    color: Color(0xFFCBD5E1),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: () =>
+                                        _selectionnerPatient(patient),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: AppColors.bleu,
+                                      side: const BorderSide(
+                                        color: Color(0xFFCBD5E1),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      textStyle: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    child: const Text('Sélectionner'),
                                   ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                child: const Text('Sélectionner'),
+                                  if (widget.peutCreerTicket) ...[
+                                    const SizedBox(width: 8),
+                                    FilledButton(
+                                      onPressed: () => creerTicketPour(
+                                        context,
+                                        ActiviteService(widget.service),
+                                        patient,
+                                      ),
+                                      child: const Text('Ticket'),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],

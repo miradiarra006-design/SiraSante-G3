@@ -1,0 +1,166 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'utilisateur_service.dart';
+
+/// Erreur lisible par l'utilisateur. `reseau` vaut vrai quand le serveur
+/// est injoignable (coupure Internet ou serveur éteint) : l'appelant peut
+/// alors enregistrer l'opération en local (mode hors ligne).
+class ErreurActivite implements Exception {
+  final String message;
+  final bool reseau;
+
+  const ErreurActivite(this.message, {this.reseau = false});
+
+  @override
+  String toString() => message;
+}
+
+/// Appels API des modules caisse, assurances et consultations.
+///
+/// Réutilise l'authentification de [UtilisateurService] : le service reste
+/// la seule source de l'identité de l'utilisateur connecté.
+class ActiviteService {
+  final UtilisateurService base;
+
+  ActiviteService(this.base);
+
+  static const Duration _delai = Duration(seconds: 15);
+
+  Future<http.Response> _appeler(
+    String methode,
+    String chemin, {
+    Object? corps,
+  }) async {
+    final uri = Uri.parse('${UtilisateurService.baseUrl}$chemin');
+
+    try {
+      switch (methode) {
+        case 'POST':
+          return await http
+              .post(uri, headers: base.headers, body: jsonEncode(corps ?? {}))
+              .timeout(_delai);
+        case 'PATCH':
+          return await http
+              .patch(uri, headers: base.headers, body: jsonEncode(corps ?? {}))
+              .timeout(_delai);
+        default:
+          return await http.get(uri, headers: base.headers).timeout(_delai);
+      }
+    } on TimeoutException {
+      throw const ErreurActivite(
+        'Le serveur ne répond pas.',
+        reseau: true,
+      );
+    } catch (_) {
+      throw const ErreurActivite(
+        'Connexion au serveur impossible.',
+        reseau: true,
+      );
+    }
+  }
+
+  dynamic _json(http.Response reponse) {
+    if (reponse.bodyBytes.isEmpty) return null;
+
+    try {
+      return jsonDecode(utf8.decode(reponse.bodyBytes));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Transforme une réponse d'erreur de Django en message lisible.
+  String _message(http.Response reponse) {
+    if (reponse.statusCode == 401) {
+      return 'Votre session a expiré. Reconnectez-vous.';
+    }
+
+    if (reponse.statusCode == 403) {
+      final corps = _json(reponse);
+
+      if (corps is Map && corps['detail'] != null) {
+        return corps['detail'].toString();
+      }
+
+      return "Votre rôle ne permet pas cette action.";
+    }
+
+    final corps = _json(reponse);
+
+    if (corps is Map) {
+      final morceaux = <String>[];
+
+      corps.forEach((cle, valeur) {
+        final texte = valeur is List ? valeur.join(' ') : valeur.toString();
+
+        morceaux.add(cle == 'detail' || cle == 'non_field_errors'
+            ? texte
+            : '$cle : $texte');
+      });
+
+      if (morceaux.isNotEmpty) return morceaux.join('\n');
+    }
+
+    return 'Erreur ${reponse.statusCode}.';
+  }
+
+  Map<String, dynamic> _objet(http.Response reponse, List<int> succes) {
+    if (!succes.contains(reponse.statusCode)) {
+      throw ErreurActivite(_message(reponse));
+    }
+
+    final corps = _json(reponse);
+
+    return corps is Map<String, dynamic> ? corps : <String, dynamic>{};
+  }
+
+  List<Map<String, dynamic>> _liste(http.Response reponse) {
+    if (reponse.statusCode != 200) {
+      throw ErreurActivite(_message(reponse));
+    }
+
+    final corps = _json(reponse);
+
+    if (corps is! List) return [];
+
+    return corps
+        .whereType<Map>()
+        .map((element) => Map<String, dynamic>.from(element))
+        .toList();
+  }
+
+  // ==========================================
+  // US12 : TICKETS
+  // ==========================================
+
+  /// Crée un ticket. [service] : CONSULTATION, CPN ou VACCINATION.
+  Future<Map<String, dynamic>> creerTicket(
+    int patientId,
+    String service,
+  ) async {
+    final reponse = await _appeler(
+      'POST',
+      '/tickets/',
+      corps: {'patient': patientId, 'service': service},
+    );
+
+    return _objet(reponse, [201]);
+  }
+
+  Future<List<Map<String, dynamic>>> listerTickets({
+    int? patientId,
+    String? statut,
+  }) async {
+    final filtres = <String>[
+      if (patientId != null) 'patient=$patientId',
+      if (statut != null) 'statut=$statut',
+    ];
+
+    final requete = filtres.isEmpty ? '' : '?${filtres.join('&')}';
+
+    return _liste(await _appeler('GET', '/tickets/$requete'));
+  }
+}

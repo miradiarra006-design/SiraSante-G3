@@ -30,6 +30,13 @@ class _TableauBordPageState extends State<TableauBordPage> {
   bool _chargementPatients = true;
   bool _erreurPatients = false;
 
+  bool get _peutCreerTicket {
+    final role = widget.role.trim().toLowerCase();
+    return role == "agent d'accueil" ||
+        role == 'caissier' ||
+        role == 'administrateur';
+  }
+
   static const List<String> _breadcrumbs = <String>[
     'Accueil',
     "Recherche d'un patient",
@@ -465,6 +472,7 @@ class _TableauBordPageState extends State<TableauBordPage> {
           RecherchePatientPage(
             key: _rechercheKey,
             service: widget.service,
+            peutCreerTicket: _peutCreerTicket,
             onNouveauPatient: () {
               _ouvrirEnregistrementPatient();
             },

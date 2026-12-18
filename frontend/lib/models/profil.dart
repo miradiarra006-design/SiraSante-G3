@@ -54,6 +54,12 @@ class Profil {
   bool get peutEnregistrerPatient =>
       aRole("Agent d'accueil") || aRole('Administrateur');
 
+  /// Vrai si le compte peut créer un ticket (US12).
+  bool get peutCreerTicket =>
+      aRole("Agent d'accueil") ||
+      aRole('Caissier') ||
+      aRole('Administrateur');
+
   factory Profil.depuisJson(Map<String, dynamic> json) {
     final modules = (json['modules'] as List<dynamic>? ?? [])
         .map((element) => element.toString())
