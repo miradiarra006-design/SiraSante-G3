@@ -45,10 +45,10 @@ INSTALLED_APPS = [
     'utilisateurs',
     'audit',
     'patients',
-    # 'tickets',
+    'tickets',
     'consultations',
-    # 'pharmacie',
-    # 'caisse',
+    'pharmacie',
+    'caisse',
 ]
 
 MIDDLEWARE = [
