@@ -3,6 +3,7 @@ from rest_framework.permissions import BasePermission
 from .roles import (
     ACTION_CREER_TICKET,
     ACTION_ENCAISSER,
+    ACTION_ENREGISTRER_CONSULTATION,
     ACTION_VERIFIER_ASSURANCE,
     ACTION_CONSULTER_DOSSIER,
     ACTION_ENREGISTRER_PATIENT,
@@ -88,6 +89,13 @@ class PeutVerifierAssurance(PermissionAction):
 
     action = ACTION_VERIFIER_ASSURANCE
     message = "Votre rôle ne permet pas de vérifier une assurance."
+
+
+class PeutEnregistrerConsultation(PermissionAction):
+    """US06 : médecins, sages-femmes, infirmiers (et administrateur) saisissent les consultations."""
+
+    action = ACTION_ENREGISTRER_CONSULTATION
+    message = "Votre rôle ne permet pas d'enregistrer une consultation."
 
 
 def permission_module(module):
