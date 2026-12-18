@@ -60,6 +60,12 @@ class Profil {
       aRole('Caissier') ||
       aRole('Administrateur');
 
+  /// Vrai si le compte peut vérifier l'assurance d'un patient (US05).
+  bool get peutVerifierAssurance =>
+      aRole("Agent d'accueil") ||
+      aRole('Caissier') ||
+      aRole('Administrateur');
+
   factory Profil.depuisJson(Map<String, dynamic> json) {
     final modules = (json['modules'] as List<dynamic>? ?? [])
         .map((element) => element.toString())

@@ -38,6 +38,8 @@ class _TableauBordPageState extends State<TableauBordPage> {
         role == 'administrateur';
   }
 
+  bool get _peutVerifierAssurance => _peutCreerTicket;
+
   bool get _inclureCaisse => widget.role.trim().toLowerCase() == 'caissier';
 
   List<AppMenuItem> get _menuItems {
@@ -491,6 +493,7 @@ class _TableauBordPageState extends State<TableauBordPage> {
         key: _rechercheKey,
         service: widget.service,
         peutCreerTicket: _peutCreerTicket,
+        peutVerifierAssurance: _peutVerifierAssurance,
         onNouveauPatient: _ouvrirEnregistrementPatient,
       ),
       if (_inclureCaisse) CaissePage(service: widget.service),

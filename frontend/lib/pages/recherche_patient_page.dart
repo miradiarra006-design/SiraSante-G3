@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/utilisateur_service.dart';
 import '../services/activite_service.dart';
 import '../widgets/app_shell.dart';
+import 'assurance/assurance_dialog.dart';
 import 'caisse/ticket_dialog.dart';
 
 /// Contenu de la page « Recherche d'un patient ».
@@ -15,11 +16,15 @@ class RecherchePatientPage extends StatefulWidget {
   /// Vrai pour les rôles autorisés à créer un ticket (US12).
   final bool peutCreerTicket;
 
+  /// Vrai pour les rôles autorisés à vérifier l'assurance (US05).
+  final bool peutVerifierAssurance;
+
   const RecherchePatientPage({
     super.key,
     required this.service,
     required this.onNouveauPatient,
     this.peutCreerTicket = false,
+    this.peutVerifierAssurance = false,
   });
 
   @override
@@ -393,6 +398,17 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                                     ),
                                     child: const Text('Sélectionner'),
                                   ),
+                                    if (widget.peutVerifierAssurance) ...[
+                                      const SizedBox(width: 8),
+                                      OutlinedButton(
+                                        onPressed: () => verifierAssurancePour(
+                                          context,
+                                          ActiviteService(widget.service),
+                                          patient,
+                                        ),
+                                        child: const Text('Assurance'),
+                                      ),
+                                    ],
                                   if (widget.peutCreerTicket) ...[
                                     const SizedBox(width: 8),
                                     FilledButton(

@@ -178,4 +178,32 @@ class ActiviteService {
 
     return _objet(reponse, [201]);
   }
+
+  // ==========================================
+  // US05 : ASSURANCE
+  // ==========================================
+
+  /// Statut de la dernière assurance du patient (AUCUNE si aucune).
+  Future<Map<String, dynamic>> statutAssurance(int patientId) async {
+    final reponse = await _appeler(
+      'GET',
+      '/patients/$patientId/assurance-statut/',
+    );
+
+    return _objet(reponse, [200]);
+  }
+
+  /// Enregistre une assurance ; le serveur la vérifie aussitôt.
+  Future<Map<String, dynamic>> enregistrerAssurance(
+    int patientId,
+    Map<String, dynamic> donnees,
+  ) async {
+    final reponse = await _appeler(
+      'POST',
+      '/patients/$patientId/assurances/',
+      corps: donnees,
+    );
+
+    return _objet(reponse, [201]);
+  }
 }
