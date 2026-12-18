@@ -75,3 +75,55 @@ class TicketTests(APITestCase):
     def test_utilisateur_non_connecte_refuse(self):
         self.client.force_authenticate(None)
         self.assertIn(self.ticket(self.adulte).status_code, (401, 403))
+
+
+class PaiementTests(APITestCase):
+    """US13 : paiement d'un ticket (espèces uniquement par défaut)."""
+
+    def setUp(self):
+        self.caissier = creer_utilisateur("Caissier")
+        self.client.force_authenticate(self.caissier)
+        self.patient = creer_patient()
+
+    def ticket(self):
+        return self.client.post("/api/tickets/", {"patient": self.patient.pk, "service": "CONSULTATION"}, format="json").data
+
+    def payer(self, ticket, **corps):
+        corps.setdefault("montant", 1000)
+        corps.setdefault("mode", "ESPECES")
+        return self.client.post(f"/api/tickets/{ticket['id']}/payer/", corps, format="json")
+
+    def test_paiement_especes(self):
+        r = self.payer(self.ticket())
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data["statut"], "PAYE")
+        self.assertEqual(r.data["paiements"][0]["recu_par"], self.caissier.pk)
+
+    def test_paiement_trace_dans_le_journal(self):
+        self.payer(self.ticket())
+        self.assertEqual(JournalAudit.objects.filter(action="PAIEMENT_TICKET", utilisateur=self.caissier).count(), 1)
+
+    def test_montant_incorrect_refuse(self):
+        self.assertEqual(self.payer(self.ticket(), montant=500).status_code, 400)
+
+    def test_ticket_deja_paye_refuse(self):
+        ticket = self.ticket()
+        self.assertEqual(self.payer(ticket).status_code, 201)
+        self.assertEqual(self.payer(ticket).status_code, 400)
+
+    def test_seul_le_caissier_encaisse(self):
+        ticket = self.ticket()
+        self.client.force_authenticate(creer_utilisateur("Agent d'accueil"))
+        self.assertEqual(self.payer(ticket).status_code, 403)
+
+    def test_mobile_money_refuse_par_defaut(self):
+        r = self.payer(self.ticket(), mode="MOBILE_MONEY", reference_transaction="OM1")
+        self.assertEqual(r.status_code, 400)
+
+    def test_reference_mobile_money_unique_rg08_quand_active(self):
+        from django.test import override_settings
+        with override_settings(SIRASANTE_MOBILE_MONEY_ACTIF=True):
+            t1, t2 = self.ticket(), self.ticket()
+            corps = {"mode": "MOBILE_MONEY", "reference_transaction": "om-123"}
+            self.assertEqual(self.payer(t1, **corps).status_code, 201)
+            self.assertEqual(self.payer(t2, **corps).status_code, 400)

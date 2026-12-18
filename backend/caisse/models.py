@@ -49,3 +49,22 @@ class Ticket(models.Model):
 
     def __str__(self):
         return self.numero or f"Ticket {self.pk}"
+
+
+class Paiement(models.Model):
+    """US13 : paiement d'un ticket. Le client n'accepte que les espèces."""
+
+    class Mode(models.TextChoices):
+        ESPECES = "ESPECES", "Espèces"
+        MOBILE_MONEY = "MOBILE_MONEY", "Mobile money"
+
+    ticket = models.ForeignKey(Ticket, on_delete=models.PROTECT, related_name="paiements")
+    montant = models.PositiveIntegerField()
+    mode = models.CharField(max_length=15, choices=Mode.choices, default=Mode.ESPECES)
+    # RG08 : unique dans le système. Vide (NULL) pour les espèces.
+    reference_transaction = models.CharField(max_length=60, unique=True, null=True, blank=True)
+    date_paiement = models.DateTimeField(default=timezone.now)
+    recu_par = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="paiements_recus")
+
+    def __str__(self):
+        return f"{self.montant} FCFA - {self.ticket}"

@@ -2,6 +2,7 @@ from rest_framework.permissions import BasePermission
 
 from .roles import (
     ACTION_CREER_TICKET,
+    ACTION_ENCAISSER,
     ACTION_CONSULTER_DOSSIER,
     ACTION_ENREGISTRER_PATIENT,
     ACTION_GERER_UTILISATEURS,
@@ -72,6 +73,13 @@ class PeutCreerTicket(PermissionAction):
 
     action = ACTION_CREER_TICKET
     message = "Votre rôle ne permet pas de créer un ticket."
+
+
+class PeutEncaisser(PermissionAction):
+    """US13 : seuls le caissier et l'administrateur enregistrent un paiement."""
+
+    action = ACTION_ENCAISSER
+    message = "Seul le caissier peut encaisser un ticket."
 
 
 def permission_module(module):
