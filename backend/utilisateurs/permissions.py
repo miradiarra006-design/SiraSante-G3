@@ -1,6 +1,7 @@
 from rest_framework.permissions import BasePermission
 
 from .roles import (
+    ACTION_CREER_TICKET,
     ACTION_CONSULTER_DOSSIER,
     ACTION_ENREGISTRER_PATIENT,
     ACTION_GERER_UTILISATEURS,
@@ -64,6 +65,13 @@ class PeutGererUtilisateurs(PermissionAction):
 
     action = ACTION_GERER_UTILISATEURS
     message = "Seul l'administrateur peut gérer les comptes."
+
+
+class PeutCreerTicket(PermissionAction):
+    """US12 : agent d'accueil, caissier et administrateur créent les tickets."""
+
+    action = ACTION_CREER_TICKET
+    message = "Votre rôle ne permet pas de créer un ticket."
 
 
 def permission_module(module):
