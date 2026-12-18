@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/utilisateur_service.dart';
+import '../consultations/consultations_page.dart';
 import 'detail_dossier_page.dart';
 
 class ListePatientsPage extends StatefulWidget {
@@ -70,6 +71,14 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
         chargement = false;
       });
     }
+  }
+
+  Future<void> _ouvrirConsultations() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ConsultationsPage(service: widget.service),
+      ),
+    );
   }
 
   List<Map<String, dynamic>> get patientsFiltres {
@@ -152,6 +161,12 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                       color: Colors.white.withValues(alpha: 0.85),
                       fontSize: 13,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _ouvrirConsultations,
+                    icon: const Icon(Icons.medical_services_outlined),
+                    label: const Text('Nouvelle consultation'),
                   ),
                 ],
               ),

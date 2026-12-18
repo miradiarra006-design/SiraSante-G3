@@ -87,7 +87,9 @@ class _ConnexionPageState extends State<ConnexionPage> {
       } else if (roleNormalise == 'médecin' ||
           roleNormalise == 'medecin' ||
           roleNormalise == 'sage-femme' ||
-          roleNormalise == 'sage femme') {
+          roleNormalise == 'sage femme' ||
+          roleNormalise == 'infirmier' ||
+          roleNormalise == 'infirmière') {
         destination = ListePatientsPage(service: _service);
       } else {
         destination = TableauBordPage(
