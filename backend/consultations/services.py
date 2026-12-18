@@ -17,7 +17,7 @@ def _suivi(consultation):
 
 
 @transaction.atomic
-def creer_consultation(data, utilisateur):
+def creer_consultation(data, utilisateur, hors_ligne=False):
     """US06 : crée la visite (date réelle de passage) et sa consultation."""
     ticket = data.get("ticket")
     maintenant = timezone.now()
@@ -43,6 +43,8 @@ def creer_consultation(data, utilisateur):
         date_prevue=data.get("date_prevue"),
         ticket=ticket,
         modifie_le=data.get("modifie_le") or maintenant,
+        hors_ligne=hors_ligne,
+        synchronise_le=maintenant if hors_ligne else None,
         **extra,
     )
     return consultation
@@ -65,6 +67,7 @@ def mettre_a_jour(consultation, data):
         if data.get("ticket"):
             suivi.ticket = data["ticket"]
         suivi.modifie_le = data.get("modifie_le") or timezone.now()
+        suivi.synchronise_le = timezone.now() if data.get("modifie_le") else suivi.synchronise_le
         suivi.save()
     return consultation
 
@@ -107,4 +110,5 @@ def representer(consultation):
         "diagnostic": consultation.diagnostic,
         "statut": consultation.statut,
         "modifie_le": suivi.modifie_le if suivi else None,
+        "hors_ligne": suivi.hors_ligne if suivi else False,
     }
