@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/utilisateur_service.dart';
 import '../widgets/app_shell.dart';
+import 'caisse/caisse_page.dart';
 import 'connexion_page.dart';
 import 'enregistrement_patient_page.dart';
 import 'recherche_patient_page.dart';
@@ -37,13 +38,39 @@ class _TableauBordPageState extends State<TableauBordPage> {
         role == 'administrateur';
   }
 
-  static const List<String> _breadcrumbs = <String>[
-    'Accueil',
-    "Recherche d'un patient",
-    'Consultations',
-    'Rapports',
-    'Paramètres',
-  ];
+  bool get _inclureCaisse => widget.role.trim().toLowerCase() == 'caissier';
+
+  List<AppMenuItem> get _menuItems {
+    if (!_inclureCaisse) return menuAgent;
+
+    return <AppMenuItem>[
+      menuAgent[0],
+      menuAgent[1],
+      const AppMenuItem('Caisse', Icons.point_of_sale_rounded),
+      ...menuAgent.skip(2),
+    ];
+  }
+
+  List<String> get _breadcrumbs {
+    if (!_inclureCaisse) {
+      return const <String>[
+        'Accueil',
+        "Recherche d'un patient",
+        'Consultations',
+        'Rapports',
+        'Paramètres',
+      ];
+    }
+
+    return const <String>[
+      'Accueil',
+      "Recherche d'un patient",
+      'Caisse',
+      'Consultations',
+      'Rapports',
+      'Paramètres',
+    ];
+  }
 
   @override
   void initState() {
@@ -458,7 +485,31 @@ class _TableauBordPageState extends State<TableauBordPage> {
 
   @override
   Widget build(BuildContext context) {
+    final pages = <Widget>[
+      _construireAccueil(),
+      RecherchePatientPage(
+        key: _rechercheKey,
+        service: widget.service,
+        peutCreerTicket: _peutCreerTicket,
+        onNouveauPatient: _ouvrirEnregistrementPatient,
+      ),
+      if (_inclureCaisse) CaissePage(service: widget.service),
+      _construirePageAttente(
+        'Consultations',
+        'Le module des consultations sera disponible prochainement.',
+      ),
+      _construirePageAttente(
+        'Rapports',
+        'Le module des rapports sera disponible prochainement.',
+      ),
+      _construirePageAttente(
+        'Paramètres',
+        'Le module des paramètres sera disponible prochainement.',
+      ),
+    ];
+
     return AppShell(
+      items: _menuItems,
       username: widget.username,
       role: widget.role.isEmpty ? "Agent d'accueil" : widget.role,
       activeIndex: _pageActive,
@@ -467,29 +518,7 @@ class _TableauBordPageState extends State<TableauBordPage> {
       onDeconnexion: _seDeconnecter,
       child: IndexedStack(
         index: _pageActive,
-        children: [
-          _construireAccueil(),
-          RecherchePatientPage(
-            key: _rechercheKey,
-            service: widget.service,
-            peutCreerTicket: _peutCreerTicket,
-            onNouveauPatient: () {
-              _ouvrirEnregistrementPatient();
-            },
-          ),
-          _construirePageAttente(
-            'Consultations',
-            'Le module des consultations sera disponible prochainement.',
-          ),
-          _construirePageAttente(
-            'Rapports',
-            'Le module des rapports sera disponible prochainement.',
-          ),
-          _construirePageAttente(
-            'Paramètres',
-            'Le module des paramètres sera disponible prochainement.',
-          ),
-        ],
+        children: pages,
       ),
     );
   }

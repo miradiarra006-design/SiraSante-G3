@@ -163,4 +163,19 @@ class ActiviteService {
 
     return _liste(await _appeler('GET', '/tickets/$requete'));
   }
+
+  // ==========================================
+  // US13 : PAIEMENT
+  // ==========================================
+
+  /// Enregistre le paiement en espèces d'un ticket, pour son montant exact.
+  Future<Map<String, dynamic>> payerTicket(int ticketId, int montant) async {
+    final reponse = await _appeler(
+      'POST',
+      '/tickets/$ticketId/payer/',
+      corps: {'montant': montant, 'mode': 'ESPECES'},
+    );
+
+    return _objet(reponse, [201]);
+  }
 }
