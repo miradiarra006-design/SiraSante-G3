@@ -14,49 +14,28 @@ from .models import (
 
 class PatientSerializer(serializers.ModelSerializer):
 
-    class Meta:
-        model = Patient
-        fields = [
-            'id',
-            'numero_dossier',
-            'nom',
-            'prenom',
-            'date_naissance',
-            'age',
-            'sexe',
-            'telephone',
-            'quartier',
-            'autre_contact',
-            'date_creation',
-        ]
+    # [FR] Valide la présence de la date de naissance ou de l'âge, et bloque les doublons (RG02)
+    def validate(self, data):
+        date_naissance = data.get('date_naissance')
+        age = data.get('age')
 
-        read_only_fields = [
-            'id',
-            'numero_dossier',
-            'date_creation',
-        ]
+        if not date_naissance and age is None:
+            raise serializers.ValidationError(
+                "Veuillez renseigner la date de naissance ou l'âge du patient."
+            )
 
-def validate(self, data):
-    date_naissance = data.get('date_naissance')
-    age = data.get('age')
+        doublon = Patient.objects.filter(
+            nom__iexact=data.get('nom', ''),
+            date_naissance=date_naissance,
+            telephone=data.get('telephone', '')
+        ).exists()
 
-    if not date_naissance and age is None:
-        raise serializers.ValidationError(
-            "Veuillez renseigner la date de naissance ou l'âge du patient."
-        )
+        if doublon:
+            raise serializers.ValidationError(
+                "Ce patient existe déjà dans le système."
+            )
 
-    doublon = Patient.objects.filter(
-        nom__iexact=data.get('nom', ''),
-        date_naissance=date_naissance,
-        telephone=data.get('telephone', '')
-    ).exists()
-
-    if doublon:
-        raise serializers.ValidationError(
-            "Ce patient existe déjà dans le système."
-        )
-
-    return data
+        return data
 
 
 # ==========================================

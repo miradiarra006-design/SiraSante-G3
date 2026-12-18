@@ -1,7 +1,10 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from django.contrib.auth.models import Group, User
 from django.test import SimpleTestCase
+from rest_framework.test import APITestCase
+
 from utilisateurs.permissions import PeutConsulterDossierMedical
 
 
@@ -68,3 +71,51 @@ class TestPermissionDossierMedical(SimpleTestCase):
         resultat = self.permission.has_permission(request, None)
 
         self.assertFalse(resultat)
+
+
+# ==========================================
+# VALIDATION DE L'ENREGISTREMENT — US04 (RG02, RG03)
+# ==========================================
+
+class TestValidationEnregistrementPatient(APITestCase):
+    """[FR] Vérifie l'obligation date de naissance/âge et le refus des doublons."""
+
+    def setUp(self):
+        Group.objects.get_or_create(name="Agent d'accueil")
+        self.accueil = User.objects.create_user("accueil", password="x")
+        self.accueil.groups.add(Group.objects.get(name="Agent d'accueil"))
+        self.client.force_authenticate(self.accueil)
+        self.donnees = {
+            "nom": "Diarra",
+            "prenom": "Fatoumata",
+            "date_naissance": "1994-03-12",
+            "sexe": "F",
+            "telephone": "76123456",
+            "quartier": "Missabougou",
+        }
+
+    def test_date_naissance_ou_age_obligatoire(self):
+        donnees = {**self.donnees}
+        del donnees["date_naissance"]
+        reponse = self.client.post(
+            "/api/patients/enregistrer/", donnees, format="json"
+        )
+        self.assertEqual(reponse.status_code, 400)
+
+    def test_age_suffit_sans_date_de_naissance(self):
+        donnees = {**self.donnees, "age": 45}
+        del donnees["date_naissance"]
+        reponse = self.client.post(
+            "/api/patients/enregistrer/", donnees, format="json"
+        )
+        self.assertEqual(reponse.status_code, 201)
+
+    def test_doublon_refuse(self):
+        premiere = self.client.post(
+            "/api/patients/enregistrer/", self.donnees, format="json"
+        )
+        self.assertEqual(premiere.status_code, 201)
+        seconde = self.client.post(
+            "/api/patients/enregistrer/", self.donnees, format="json"
+        )
+        self.assertEqual(seconde.status_code, 400)
