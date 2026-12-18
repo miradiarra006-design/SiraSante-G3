@@ -214,6 +214,7 @@ ACTION_CONSULTER_DOSSIER = "patients.dossier"
 ACTION_GERER_UTILISATEURS = "utilisateurs.gerer"
 ACTION_CREER_TICKET = "caisse.creer_ticket"
 ACTION_ENCAISSER = "caisse.encaisser"
+ACTION_VERIFIER_ASSURANCE = "assurances.verifier"
 
 ACTIONS_PAR_ROLE = {
     ACTION_RECHERCHER_PATIENT: set(ROLES),
@@ -241,6 +242,13 @@ ACTIONS_PAR_ROLE = {
     # US13 : seul le caissier encaisse un ticket.
     ACTION_ENCAISSER: {
         ROLE_ADMIN,
+        ROLE_CAISSIER,
+    },
+
+    # US05 : l'agent d'accueil vérifie l'assurance du patient.
+    ACTION_VERIFIER_ASSURANCE: {
+        ROLE_ADMIN,
+        ROLE_AGENT_ACCUEIL,
         ROLE_CAISSIER,
     },
 }

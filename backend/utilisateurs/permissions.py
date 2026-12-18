@@ -3,6 +3,7 @@ from rest_framework.permissions import BasePermission
 from .roles import (
     ACTION_CREER_TICKET,
     ACTION_ENCAISSER,
+    ACTION_VERIFIER_ASSURANCE,
     ACTION_CONSULTER_DOSSIER,
     ACTION_ENREGISTRER_PATIENT,
     ACTION_GERER_UTILISATEURS,
@@ -80,6 +81,13 @@ class PeutEncaisser(PermissionAction):
 
     action = ACTION_ENCAISSER
     message = "Seul le caissier peut encaisser un ticket."
+
+
+class PeutVerifierAssurance(PermissionAction):
+    """US05 : accueil, caissier et administrateur vérifient l'assurance."""
+
+    action = ACTION_VERIFIER_ASSURANCE
+    message = "Votre rôle ne permet pas de vérifier une assurance."
 
 
 def permission_module(module):

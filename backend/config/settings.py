@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'audit',
     'patients',
     'caisse',
+    'assurances',
 ]
 
 MIDDLEWARE = [
