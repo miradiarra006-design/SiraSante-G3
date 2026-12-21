@@ -1,7 +1,15 @@
+import json
 from types import SimpleNamespace
+from datetime import timedelta
 from unittest.mock import MagicMock
 
-from django.test import SimpleTestCase
+from django.contrib.auth.models import Group, User
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from .models import Consultation, Patient, Visite
+from utilisateurs.roles import ROLE_MEDECIN
 from utilisateurs.permissions import PeutConsulterDossierMedical
 
 
@@ -68,3 +76,64 @@ class TestPermissionDossierMedical(SimpleTestCase):
         resultat = self.permission.has_permission(request, None)
 
         self.assertFalse(resultat)
+
+
+class DateDerniereConsultationTests(TestCase):
+    def test_liste_patients_renvoie_la_derniere_date_de_consultation(self):
+        medecin = User.objects.create_user(
+            username='medecin_dates',
+            password='test',
+        )
+        groupe, _ = Group.objects.get_or_create(name=ROLE_MEDECIN)
+        medecin.groups.add(groupe)
+
+        patient_avec_consultation = Patient.objects.create(
+            nom='Traore',
+            prenom='Aminata',
+            sexe='F',
+            telephone='76000001',
+            quartier='Centre',
+        )
+        patient_sans_consultation = Patient.objects.create(
+            nom='Diallo',
+            prenom='Moussa',
+            sexe='M',
+            telephone='76000002',
+            quartier='Nord',
+        )
+        date_consultation = timezone.now() - timedelta(days=2)
+        visite = Visite.objects.create(
+            patient=patient_avec_consultation,
+            utilisateur=medecin,
+            date_reelle=date_consultation,
+            service='Consultation générale',
+            statut='terminee',
+        )
+        Consultation.objects.create(
+            visite=visite,
+            utilisateur=medecin,
+            motif='Suivi',
+            statut='terminee',
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=medecin)
+        response = client.get('/api/patients/')
+
+        self.assertEqual(response.status_code, 200)
+        response.render()
+        patients = {
+            patient['id']: patient
+            for patient in json.loads(response.content)
+        }
+        self.assertEqual(
+            patients[patient_avec_consultation.id][
+                'date_derniere_consultation'
+            ][:10],
+            date_consultation.date().isoformat(),
+        )
+        self.assertIsNone(
+            patients[patient_sans_consultation.id][
+                'date_derniere_consultation'
+            ]
+        )
