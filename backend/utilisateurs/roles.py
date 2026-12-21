@@ -215,6 +215,7 @@ ACTION_GERER_UTILISATEURS = "utilisateurs.gerer"
 ACTION_CREER_TICKET = "caisse.creer_ticket"
 ACTION_ENCAISSER = "caisse.encaisser"
 ACTION_VERIFIER_ASSURANCE = "assurances.verifier"
+ACTION_ENREGISTRER_CONSULTATION = "consultations.enregistrer"
 
 ACTIONS_PAR_ROLE = {
     ACTION_RECHERCHER_PATIENT: set(ROLES),
@@ -250,6 +251,14 @@ ACTIONS_PAR_ROLE = {
         ROLE_ADMIN,
         ROLE_AGENT_ACCUEIL,
         ROLE_CAISSIER,
+    },
+
+    # US06 : le personnel soignant enregistre les consultations.
+    ACTION_ENREGISTRER_CONSULTATION: {
+        ROLE_ADMIN,
+        ROLE_MEDECIN,
+        ROLE_SAGE_FEMME,
+        ROLE_INFIRMIER,
     },
 }
 

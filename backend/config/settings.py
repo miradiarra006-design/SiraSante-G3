@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'patients',
     'caisse',
     'assurances',
+    'consultations',
 ]
 
 MIDDLEWARE = [
@@ -156,3 +157,9 @@ CORS_ALLOW_ALL_ORIGINS = True
 # Le client n'accepte que les espèces. Passer à True pour activer le mobile
 # money simulé avec référence de transaction unique (RG08).
 SIRASANTE_MOBILE_MONEY_ACTIF = False
+
+# ==========================================
+# Règles des consultations (US06)
+# ==========================================
+# RG03 : pas de consultation sans ticket payé (sauf urgence à paiement différé).
+SIRASANTE_EXIGER_TICKET = True

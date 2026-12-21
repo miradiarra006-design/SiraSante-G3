@@ -206,4 +206,30 @@ class ActiviteService {
 
     return _objet(reponse, [201]);
   }
+
+  // ==========================================
+  // US06 : CONSULTATIONS
+  // ==========================================
+
+  /// Enregistre une consultation (date réelle, ticket payé obligatoire).
+  Future<Map<String, dynamic>> creerConsultation(
+    Map<String, dynamic> donnees,
+  ) async {
+    final reponse = await _appeler('POST', '/consultations/', corps: donnees);
+
+    return _objet(reponse, [201]);
+  }
+
+  Future<List<Map<String, dynamic>>> listerConsultations(
+    int patientId,
+  ) async {
+    return _liste(await _appeler('GET', '/consultations/?patient=$patientId'));
+  }
+
+  /// Valide une consultation : elle ne pourra plus être modifiée (RG10).
+  Future<Map<String, dynamic>> validerConsultation(int id) async {
+    final reponse = await _appeler('POST', '/consultations/$id/valider/');
+
+    return _objet(reponse, [200]);
+  }
 }
