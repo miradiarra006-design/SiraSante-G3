@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../services/utilisateur_service.dart';
+import '../services/activite_service.dart';
 import '../widgets/app_shell.dart';
+import 'assurance/assurance_dialog.dart';
+import 'caisse/ticket_dialog.dart';
 
 /// Contenu de la page « Recherche d'un patient ».
 ///
@@ -10,10 +13,18 @@ class RecherchePatientPage extends StatefulWidget {
   final UtilisateurService service;
   final VoidCallback onNouveauPatient;
 
+  /// Vrai pour les rôles autorisés à créer un ticket (US12).
+  final bool peutCreerTicket;
+
+  /// Vrai pour les rôles autorisés à vérifier l'assurance (US05).
+  final bool peutVerifierAssurance;
+
   const RecherchePatientPage({
     super.key,
     required this.service,
     required this.onNouveauPatient,
+    this.peutCreerTicket = false,
+    this.peutVerifierAssurance = false,
   });
 
   @override
@@ -166,6 +177,16 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
   String _valeur(Object? valeur) {
     final texte = valeur?.toString().trim() ?? '';
     return texte.isEmpty || texte == 'null' ? '—' : texte;
+  }
+
+  String _dateDerniereConsultation(Object? valeur) {
+    final date = DateTime.tryParse(valeur?.toString() ?? '');
+    if (date == null) return 'Aucune';
+
+    final locale = date.toLocal();
+    final jour = locale.day.toString().padLeft(2, '0');
+    final mois = locale.month.toString().padLeft(2, '0');
+    return '$jour/$mois/${locale.year}';
   }
 
   @override
@@ -349,6 +370,7 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                         DataColumn(label: Text('Prénom')),
                         DataColumn(label: Text('Téléphone')),
                         DataColumn(label: Text('N° dossier')),
+                        DataColumn(label: Text('Dernière consultation')),
                         DataColumn(label: Text('Action')),
                       ],
                       rows: liste.map((patient) {
@@ -357,32 +379,64 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                             DataCell(Text(_valeur(patient['nom']))),
                             DataCell(Text(_valeur(patient['prenom']))),
                             DataCell(Text(_valeur(patient['telephone']))),
+                            DataCell(Text(_valeur(patient['numero_dossier']))),
                             DataCell(
-                              Text(_valeur(patient['numero_dossier'])),
+                              Text(
+                                _dateDerniereConsultation(
+                                  patient['date_derniere_consultation'],
+                                ),
+                              ),
                             ),
                             DataCell(
-                              OutlinedButton(
-                                onPressed: () =>
-                                    _selectionnerPatient(patient),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: AppColors.bleu,
-                                  side: const BorderSide(
-                                    color: Color(0xFFCBD5E1),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: () =>
+                                        _selectionnerPatient(patient),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: AppColors.bleu,
+                                      side: const BorderSide(
+                                        color: Color(0xFFCBD5E1),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      textStyle: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    child: const Text('Sélectionner'),
                                   ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                child: const Text('Sélectionner'),
+                                    if (widget.peutVerifierAssurance) ...[
+                                      const SizedBox(width: 8),
+                                      OutlinedButton(
+                                        onPressed: () => verifierAssurancePour(
+                                          context,
+                                          ActiviteService(widget.service),
+                                          patient,
+                                        ),
+                                        child: const Text('Assurance'),
+                                      ),
+                                    ],
+                                  if (widget.peutCreerTicket) ...[
+                                    const SizedBox(width: 8),
+                                    FilledButton(
+                                      onPressed: () => creerTicketPour(
+                                        context,
+                                        ActiviteService(widget.service),
+                                        patient,
+                                      ),
+                                      child: const Text('Ticket'),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],

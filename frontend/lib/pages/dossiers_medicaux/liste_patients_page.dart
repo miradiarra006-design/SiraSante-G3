@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/utilisateur_service.dart';
+import '../consultations/consultations_page.dart';
 import 'detail_dossier_page.dart';
 
 class ListePatientsPage extends StatefulWidget {
@@ -70,6 +71,14 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
         chargement = false;
       });
     }
+  }
+
+  Future<void> _ouvrirConsultations() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ConsultationsPage(service: widget.service),
+      ),
+    );
   }
 
   List<Map<String, dynamic>> get patientsFiltres {
@@ -152,6 +161,12 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                       color: Colors.white.withValues(alpha: 0.85),
                       fontSize: 13,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _ouvrirConsultations,
+                    icon: const Icon(Icons.medical_services_outlined),
+                    label: const Text('Nouvelle consultation'),
                   ),
                 ],
               ),
@@ -362,6 +377,16 @@ class CartePatient extends StatelessWidget {
     required this.vertMedical,
   });
 
+  String _dateDerniereConsultation(Object? valeur) {
+    final date = DateTime.tryParse(valeur?.toString() ?? '');
+    if (date == null) return 'Aucune consultation enregistrée';
+
+    final locale = date.toLocal();
+    final jour = locale.day.toString().padLeft(2, '0');
+    final mois = locale.month.toString().padLeft(2, '0');
+    return 'Dernière consultation : $jour/$mois/${locale.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -416,6 +441,27 @@ class CartePatient extends StatelessWidget {
           ),
 
           const Divider(height: 25),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_month_outlined,
+                size: 17,
+                color: Colors.grey,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  _dateDerniereConsultation(
+                    patient['date_derniere_consultation'],
+                  ),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
 
           Row(
             children: [

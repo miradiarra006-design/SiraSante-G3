@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+
+import '../services/activite_service.dart';
 import '../services/utilisateur_service.dart';
 import '../widgets/app_shell.dart';
+import 'caisse/caisse_page.dart';
+import 'caisse/ticket_dialog.dart';
 import 'connexion_page.dart';
+import 'consultations/consultations_page.dart';
 import 'enregistrement_patient_page.dart';
+import 'gestion_utilisateurs_page.dart';
 import 'recherche_patient_page.dart';
 
 class TableauBordPage extends StatefulWidget {
@@ -30,13 +36,78 @@ class _TableauBordPageState extends State<TableauBordPage> {
   bool _chargementPatients = true;
   bool _erreurPatients = false;
 
-  static const List<String> _breadcrumbs = <String>[
-    'Accueil',
-    "Recherche d'un patient",
-    'Consultations',
-    'Rapports',
-    'Paramètres',
-  ];
+  bool get _peutCreerTicket {
+    final role = widget.role.trim().toLowerCase();
+    return role == "agent d'accueil" ||
+        role == 'caissier' ||
+        role == 'administrateur';
+  }
+
+  bool get _peutVerifierAssurance => _peutCreerTicket;
+
+  bool get _estAdministrateur {
+    final role = widget.role.trim().toLowerCase();
+    return role == 'administrateur' || role == 'admin';
+  }
+
+  bool get _inclureCaisse =>
+      _estAdministrateur || widget.role.trim().toLowerCase() == 'caissier';
+
+  List<AppMenuItem> get _menuItems {
+    if (_estAdministrateur) {
+      return <AppMenuItem>[
+        menuAgent[0],
+        menuAgent[1],
+        const AppMenuItem('Caisse', Icons.point_of_sale_rounded),
+        menuAgent[2],
+        const AppMenuItem('Utilisateurs', Icons.manage_accounts_rounded),
+        menuAgent[3],
+        menuAgent[4],
+      ];
+    }
+
+    if (!_inclureCaisse) return menuAgent;
+
+    return <AppMenuItem>[
+      menuAgent[0],
+      menuAgent[1],
+      const AppMenuItem('Caisse', Icons.point_of_sale_rounded),
+      ...menuAgent.skip(2),
+    ];
+  }
+
+  List<String> get _breadcrumbs {
+    if (_estAdministrateur) {
+      return const <String>[
+        'Accueil',
+        "Recherche d'un patient",
+        'Caisse',
+        'Consultations',
+        'Gestion des utilisateurs',
+        'Rapports',
+        'Paramètres',
+      ];
+    }
+
+    if (!_inclureCaisse) {
+      return const <String>[
+        'Accueil',
+        "Recherche d'un patient",
+        'Consultations',
+        'Rapports',
+        'Paramètres',
+      ];
+    }
+
+    return const <String>[
+      'Accueil',
+      "Recherche d'un patient",
+      'Caisse',
+      'Consultations',
+      'Rapports',
+      'Paramètres',
+    ];
+  }
 
   @override
   void initState() {
@@ -73,21 +144,94 @@ class _TableauBordPageState extends State<TableauBordPage> {
 
   void _ouvrirPage(int index) {
     if (index < 0 || index >= _breadcrumbs.length) return;
+
+    if (_estAdministrateur && index == 4) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => GestionUtilisateursPage(
+            service: widget.service,
+            username: widget.username,
+            role: widget.role,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (index == _pageActive) return;
     setState(() => _pageActive = index);
   }
 
-  Future<void> _ouvrirEnregistrementPatient() async {
-    final resultat =
-        await Navigator.of(context).push<ResultatEnregistrementPatient>(
-      MaterialPageRoute(
-        builder: (_) => EnregistrerPatientPage(
-          service: widget.service,
-          username: widget.username,
-          role: widget.role,
+  Future<void> _creerTicketDepuisAccueil() async {
+    if (_chargementPatients) {
+      _afficherMessage(
+        'La liste des patients est encore en cours de chargement.',
+      );
+      return;
+    }
+
+    if (_erreurPatients) {
+      _afficherMessage('Impossible de charger les patients. Réessayez.');
+      return;
+    }
+
+    if (_patients.isEmpty) {
+      _afficherMessage('Enregistrez d’abord un patient pour créer un ticket.');
+      return;
+    }
+
+    final patient = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Choisir un patient'),
+        content: SizedBox(
+          width: 420,
+          height: _patients.length < 6 ? _patients.length * 72.0 : 420,
+          child: ListView.separated(
+            itemCount: _patients.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final patient = _patients[index];
+              final nom = '${patient['prenom'] ?? ''} ${patient['nom'] ?? ''}'
+                  .trim();
+
+              return ListTile(
+                key: ValueKey('ticket-patient-${patient['id']}'),
+                title: Text(nom.isEmpty ? 'Patient' : nom),
+                subtitle: Text(
+                  'Dossier ${patient['numero_dossier'] ?? '—'} · '
+                  '${patient['telephone'] ?? '—'}',
+                ),
+                onTap: () => Navigator.pop(dialogContext, patient),
+              );
+            },
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+        ],
       ),
     );
+
+    if (patient == null || !mounted) return;
+
+    await creerTicketPour(context, ActiviteService(widget.service), patient);
+  }
+
+  Future<void> _ouvrirEnregistrementPatient() async {
+    final resultat = await Navigator.of(context)
+        .push<ResultatEnregistrementPatient>(
+          MaterialPageRoute(
+            builder: (_) => EnregistrerPatientPage(
+              service: widget.service,
+              username: widget.username,
+              role: widget.role,
+            ),
+          ),
+        );
 
     if (!mounted || resultat == null) return;
 
@@ -187,8 +331,9 @@ class _TableauBordPageState extends State<TableauBordPage> {
     final nomAffiche = widget.username.trim().isEmpty
         ? 'Utilisateur'
         : widget.username.trim();
-    final nombrePatients =
-        _chargementPatients || _erreurPatients ? '—' : '${_patients.length}';
+    final nombrePatients = _chargementPatients || _erreurPatients
+        ? '—'
+        : '${_patients.length}';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -297,21 +442,20 @@ class _TableauBordPageState extends State<TableauBordPage> {
                   ),
                 ),
               ),
-              OutlinedButton.icon(
-                onPressed: () => _afficherMessage(
-                  'La création de ticket sera bientôt disponible.',
-                ),
-                icon: const Icon(Icons.confirmation_number_outlined),
-                label: const Text('Créer un ticket'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.bleu,
-                  side: const BorderSide(color: AppColors.bordure),
-                  minimumSize: const Size(0, 46),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              if (_peutCreerTicket)
+                OutlinedButton.icon(
+                  onPressed: _creerTicketDepuisAccueil,
+                  icon: const Icon(Icons.confirmation_number_outlined),
+                  label: const Text('Créer un ticket'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.bleu,
+                    side: const BorderSide(color: AppColors.bordure),
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 26),
@@ -337,69 +481,62 @@ class _TableauBordPageState extends State<TableauBordPage> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 : _erreurPatients
-                    ? Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Impossible de charger les patients.',
-                                style: TextStyle(
-                                  color: AppColors.texteSecondaire,
-                                ),
-                              ),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _chargerPatients,
-                              icon: const Icon(Icons.refresh),
-                              label: const Text('Réessayer'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : _patients.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text(
-                              'Aucun patient enregistré pour le moment.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: AppColors.texteSecondaire,
-                              ),
-                            ),
-                          )
-                        : Column(
-                            children: _patients
-                                .take(5)
-                                .map(
-                                  (patient) => ListTile(
-                                    leading: const CircleAvatar(
-                                      backgroundColor: AppColors.bleuClair,
-                                      child: Icon(
-                                        Icons.person,
-                                        color: AppColors.bleu,
-                                      ),
-                                    ),
-                                    title: Text(
-                                      '${patient['prenom'] ?? ''} '
-                                              '${patient['nom'] ?? ''}'
-                                          .trim(),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      'N° ${patient['numero_dossier'] ?? '—'}'
-                                      '  •  ${patient['telephone'] ?? '—'}',
-                                    ),
-                                    trailing: TextButton(
-                                      onPressed: () => _ouvrirPage(1),
-                                      child: const Text('Voir'),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
+                ? Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Impossible de charger les patients.',
+                            style: TextStyle(color: AppColors.texteSecondaire),
                           ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _chargerPatients,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Réessayer'),
+                        ),
+                      ],
+                    ),
+                  )
+                : _patients.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Aucun patient enregistré pour le moment.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.texteSecondaire),
+                    ),
+                  )
+                : Column(
+                    children: _patients
+                        .take(5)
+                        .map(
+                          (patient) => ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: AppColors.bleuClair,
+                              child: Icon(Icons.person, color: AppColors.bleu),
+                            ),
+                            title: Text(
+                              '${patient['prenom'] ?? ''} '
+                                      '${patient['nom'] ?? ''}'
+                                  .trim(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'N° ${patient['numero_dossier'] ?? '—'}'
+                              '  •  ${patient['telephone'] ?? '—'}',
+                            ),
+                            trailing: TextButton(
+                              onPressed: () => _ouvrirPage(1),
+                              child: const Text('Voir'),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -439,9 +576,7 @@ class _TableauBordPageState extends State<TableauBordPage> {
             Text(
               description,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.texteSecondaire,
-              ),
+              style: const TextStyle(color: AppColors.texteSecondaire),
             ),
           ],
         ),
@@ -451,38 +586,41 @@ class _TableauBordPageState extends State<TableauBordPage> {
 
   @override
   Widget build(BuildContext context) {
+    final pages = <Widget>[
+      _construireAccueil(),
+      RecherchePatientPage(
+        key: _rechercheKey,
+        service: widget.service,
+        peutCreerTicket: _peutCreerTicket,
+        peutVerifierAssurance: _peutVerifierAssurance,
+        onNouveauPatient: _ouvrirEnregistrementPatient,
+      ),
+      if (_inclureCaisse) CaissePage(service: widget.service),
+      ConsultationsPage(service: widget.service),
+      if (_estAdministrateur)
+        _construirePageAttente(
+          'Gestion des utilisateurs',
+          'Ouvrez ce module depuis le menu pour gérer les comptes.',
+        ),
+      _construirePageAttente(
+        'Rapports',
+        'Le module des rapports sera disponible prochainement.',
+      ),
+      _construirePageAttente(
+        'Paramètres',
+        'Le module des paramètres sera disponible prochainement.',
+      ),
+    ];
+
     return AppShell(
+      items: _menuItems,
       username: widget.username,
       role: widget.role.isEmpty ? "Agent d'accueil" : widget.role,
       activeIndex: _pageActive,
       breadcrumb: _breadcrumbs[_pageActive],
       onMenuSelected: _ouvrirPage,
       onDeconnexion: _seDeconnecter,
-      child: IndexedStack(
-        index: _pageActive,
-        children: [
-          _construireAccueil(),
-          RecherchePatientPage(
-            key: _rechercheKey,
-            service: widget.service,
-            onNouveauPatient: () {
-              _ouvrirEnregistrementPatient();
-            },
-          ),
-          _construirePageAttente(
-            'Consultations',
-            'Le module des consultations sera disponible prochainement.',
-          ),
-          _construirePageAttente(
-            'Rapports',
-            'Le module des rapports sera disponible prochainement.',
-          ),
-          _construirePageAttente(
-            'Paramètres',
-            'Le module des paramètres sera disponible prochainement.',
-          ),
-        ],
-      ),
+      child: IndexedStack(index: _pageActive, children: pages),
     );
   }
 }

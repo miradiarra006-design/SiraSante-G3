@@ -39,8 +39,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+
     # API REST
     'rest_framework',
+
     # Applications du projet
     'utilisateurs',
     'audit',
@@ -49,6 +51,7 @@ INSTALLED_APPS = [
     'consultations',
     'pharmacie',
     'caisse',
+    'assurances',
 ]
 
 MIDDLEWARE = [
@@ -85,6 +88,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# Database
 if os.environ.get('USE_SQLITE') == '1':
     DATABASES = {
         'default': {
@@ -160,3 +164,16 @@ REST_FRAMEWORK = {
 }
 # Configuration CORS pour le développement local
 CORS_ALLOW_ALL_ORIGINS = True
+
+# ==========================================
+# Règles de la caisse (US13)
+# ==========================================
+# Le client n'accepte que les espèces. Passer à True pour activer le mobile
+# money simulé avec référence de transaction unique (RG08).
+SIRASANTE_MOBILE_MONEY_ACTIF = False
+
+# ==========================================
+# Règles des consultations (US06)
+# ==========================================
+# RG03 : pas de consultation sans ticket payé (sauf urgence à paiement différé).
+SIRASANTE_EXIGER_TICKET = True

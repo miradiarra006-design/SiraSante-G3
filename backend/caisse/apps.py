@@ -2,4 +2,5 @@ from django.apps import AppConfig
 
 
 class CaisseConfig(AppConfig):
-    name = 'caisse'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "caisse"

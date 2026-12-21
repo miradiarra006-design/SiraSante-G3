@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../services/utilisateur_service.dart';
 import '../widgets/app_shell.dart';
 import 'dossiers_medicaux/liste_patients_page.dart';
-import 'gestion_utilisateurs_page.dart';
 import 'tableau_bord_page.dart';
 
 class ConnexionPage extends StatefulWidget {
@@ -79,7 +78,7 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
       Widget destination;
       if (roleNormalise == 'administrateur' || roleNormalise == 'admin') {
-        destination = GestionUtilisateursPage(
+        destination = TableauBordPage(
           service: _service,
           username: username,
           role: role.isEmpty ? 'Administrateur' : role,
@@ -87,7 +86,9 @@ class _ConnexionPageState extends State<ConnexionPage> {
       } else if (roleNormalise == 'médecin' ||
           roleNormalise == 'medecin' ||
           roleNormalise == 'sage-femme' ||
-          roleNormalise == 'sage femme') {
+          roleNormalise == 'sage femme' ||
+          roleNormalise == 'infirmier' ||
+          roleNormalise == 'infirmière') {
         destination = ListePatientsPage(service: _service);
       } else {
         destination = TableauBordPage(

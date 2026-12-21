@@ -1,6 +1,11 @@
 from rest_framework.permissions import BasePermission
 
 from .roles import (
+    ACTION_CREER_TICKET,
+    ACTION_ENCAISSER,
+    ACTION_ENREGISTRER_CONSULTATION,
+    ACTION_VERIFIER_ASSURANCE,
+    ACTION_VOIR_CONFLITS,
     ACTION_CONSULTER_DOSSIER,
     ACTION_ENREGISTRER_PATIENT,
     ACTION_GERER_UTILISATEURS,
@@ -64,6 +69,41 @@ class PeutGererUtilisateurs(PermissionAction):
 
     action = ACTION_GERER_UTILISATEURS
     message = "Seul l'administrateur peut gérer les comptes."
+
+
+class PeutCreerTicket(PermissionAction):
+    """US12 : agent d'accueil, caissier et administrateur créent les tickets."""
+
+    action = ACTION_CREER_TICKET
+    message = "Votre rôle ne permet pas de créer un ticket."
+
+
+class PeutEncaisser(PermissionAction):
+    """US13 : seuls le caissier et l'administrateur enregistrent un paiement."""
+
+    action = ACTION_ENCAISSER
+    message = "Seul le caissier peut encaisser un ticket."
+
+
+class PeutVerifierAssurance(PermissionAction):
+    """US05 : accueil, caissier et administrateur vérifient l'assurance."""
+
+    action = ACTION_VERIFIER_ASSURANCE
+    message = "Votre rôle ne permet pas de vérifier une assurance."
+
+
+class PeutEnregistrerConsultation(PermissionAction):
+    """US06 : médecins, sages-femmes, infirmiers (et administrateur) saisissent les consultations."""
+
+    action = ACTION_ENREGISTRER_CONSULTATION
+    message = "Votre rôle ne permet pas d'enregistrer une consultation."
+
+
+class PeutVoirConflits(PermissionAction):
+    """RG12 : l'administrateur, le responsable et les médecins consultent les conflits."""
+
+    action = ACTION_VOIR_CONFLITS
+    message = "Votre rôle ne permet pas de consulter les conflits de synchronisation."
 
 
 def permission_module(module):

@@ -1,3 +1,4 @@
 from django.contrib import admin
+from .models import Tarif, Ticket, Paiement
 
-# Register your models here.
+admin.site.register([Tarif, Ticket, Paiement])
