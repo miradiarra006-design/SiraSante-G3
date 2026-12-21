@@ -216,6 +216,7 @@ ACTION_CREER_TICKET = "caisse.creer_ticket"
 ACTION_ENCAISSER = "caisse.encaisser"
 ACTION_VERIFIER_ASSURANCE = "assurances.verifier"
 ACTION_ENREGISTRER_CONSULTATION = "consultations.enregistrer"
+ACTION_VOIR_CONFLITS = "synchronisation.conflits"
 
 ACTIONS_PAR_ROLE = {
     ACTION_RECHERCHER_PATIENT: set(ROLES),
@@ -259,6 +260,13 @@ ACTIONS_PAR_ROLE = {
         ROLE_MEDECIN,
         ROLE_SAGE_FEMME,
         ROLE_INFIRMIER,
+    },
+
+    # US07 / RG12 : conflits de synchronisation signalés au responsable médical.
+    ACTION_VOIR_CONFLITS: {
+        ROLE_ADMIN,
+        ROLE_RESPONSABLE,
+        ROLE_MEDECIN,
     },
 }
 

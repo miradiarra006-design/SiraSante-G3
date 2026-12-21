@@ -96,3 +96,90 @@ class ConsultationTests(APITestCase):
             self.client.force_authenticate(creer_utilisateur(role))
             self.ticket = self.nouveau_ticket()
             self.assertEqual(self.creer().status_code, attendu, role)
+
+
+class SynchronisationHorsLigneTests(APITestCase):
+    """US07 : consultations saisies sans réseau puis envoyées (uuid, RG12, RG10)."""
+
+    def setUp(self):
+        self.client.force_authenticate(creer_utilisateur("Infirmier"))
+        self.patient = creer_patient()
+
+    def ticket(self):
+        return Ticket.objects.create(patient=self.patient, montant_applique=1000, statut="PAYE",
+                                     tarif=Tarif.objects.get(categorie="CONSULTATION_ADULTE"))
+
+    def element(self, uid=None, ticket=None, modifie_le=None, **extra):
+        import uuid
+        return {"uuid": uid or str(uuid.uuid4()), "patient": self.patient.pk, "motif": "Fièvre",
+                "ticket_numero": (ticket or self.ticket()).numero,
+                "modifie_le": (modifie_le or timezone.now()).isoformat(), **extra}
+
+    def synchroniser(self, *elements):
+        return self.client.post("/api/consultations/synchroniser/", {"consultations": list(elements)}, format="json")
+
+    def test_creation_hors_ligne_puis_synchronisation(self):
+        from consultations.models import SuiviConsultation
+        element = self.element(date_reelle=(timezone.now() - timedelta(hours=5)).isoformat())
+        r = self.synchroniser(element)
+        self.assertEqual(r.data["resultats"][0]["statut"], "cree")
+        suivi = SuiviConsultation.objects.get(uuid=element["uuid"])
+        self.assertTrue(suivi.hors_ligne)
+        self.assertIsNotNone(suivi.synchronise_le)
+
+    def test_renvoi_du_meme_lot_sans_doublon_ni_conflit(self):
+        from consultations.models import ConflitSync, SuiviConsultation
+        element = self.element()
+        self.synchroniser(element)
+        r = self.synchroniser(element)
+        self.assertEqual(r.data["resultats"][0]["statut"], "ignore")
+        self.assertEqual(SuiviConsultation.objects.filter(uuid=element["uuid"]).count(), 1)
+        self.assertEqual(ConflitSync.objects.count(), 0)
+
+    def test_version_appareil_plus_recente_gagne_rg12(self):
+        from consultations.models import ConflitSync, SuiviConsultation
+        ticket = self.ticket()
+        ancien = self.element(ticket=ticket, modifie_le=timezone.now() - timedelta(hours=2))
+        self.synchroniser(ancien)
+        recent = {**ancien, "motif": "Toux", "modifie_le": timezone.now().isoformat()}
+        r = self.synchroniser(recent)
+        self.assertEqual(r.data["resultats"][0]["statut"], "mis_a_jour")
+        self.assertEqual(SuiviConsultation.objects.get(uuid=ancien["uuid"]).consultation.motif, "Toux")
+        self.assertEqual(ConflitSync.objects.count(), 1)
+
+    def test_version_serveur_plus_recente_conservee_rg12(self):
+        from consultations.models import ConflitSync, SuiviConsultation
+        ticket = self.ticket()
+        recent = self.element(ticket=ticket)
+        self.synchroniser(recent)
+        ancien = {**recent, "motif": "Autre", "modifie_le": (timezone.now() - timedelta(days=1)).isoformat()}
+        r = self.synchroniser(ancien)
+        self.assertEqual(r.data["resultats"][0]["statut"], "ignore")
+        self.assertEqual(SuiviConsultation.objects.get(uuid=recent["uuid"]).consultation.motif, "Fièvre")
+        self.assertEqual(ConflitSync.objects.count(), 1)
+
+    def test_consultation_validee_non_ecrasee_rg10(self):
+        from consultations.models import SuiviConsultation
+        ticket = self.ticket()
+        element = self.element(ticket=ticket, modifie_le=timezone.now() - timedelta(hours=3))
+        self.synchroniser(element)
+        id_ = SuiviConsultation.objects.get(uuid=element["uuid"]).consultation_id
+        self.client.post(f"/api/consultations/{id_}/valider/")
+        r = self.synchroniser({**element, "motif": "Modifié", "modifie_le": timezone.now().isoformat()})
+        self.assertEqual(r.data["resultats"][0]["statut"], "ignore")
+
+    def test_erreur_sur_un_element_n_arrete_pas_le_lot(self):
+        bon = self.element()
+        mauvais = self.element(ticket=self.ticket())
+        mauvais["ticket_numero"] = "T-INCONNU"
+        r = self.synchroniser(mauvais, bon)
+        self.assertEqual([x["statut"] for x in r.data["resultats"]], ["erreur", "cree"])
+
+    def test_conflits_visibles_par_le_responsable_seulement(self):
+        self.assertEqual(self.client.get("/api/conflits/").status_code, 403)
+        self.client.force_authenticate(creer_utilisateur("Responsable"))
+        self.assertEqual(self.client.get("/api/conflits/").status_code, 200)
+
+    def test_lot_invalide(self):
+        r = self.client.post("/api/consultations/synchroniser/", {"consultations": "x"}, format="json")
+        self.assertEqual(r.status_code, 400)

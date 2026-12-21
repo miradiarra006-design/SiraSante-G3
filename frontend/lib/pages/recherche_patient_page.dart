@@ -179,6 +179,16 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
     return texte.isEmpty || texte == 'null' ? '—' : texte;
   }
 
+  String _dateDerniereConsultation(Object? valeur) {
+    final date = DateTime.tryParse(valeur?.toString() ?? '');
+    if (date == null) return 'Aucune';
+
+    final locale = date.toLocal();
+    final jour = locale.day.toString().padLeft(2, '0');
+    final mois = locale.month.toString().padLeft(2, '0');
+    return '$jour/$mois/${locale.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final liste = _listeAffichee;
@@ -360,6 +370,7 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                         DataColumn(label: Text('Prénom')),
                         DataColumn(label: Text('Téléphone')),
                         DataColumn(label: Text('N° dossier')),
+                        DataColumn(label: Text('Dernière consultation')),
                         DataColumn(label: Text('Action')),
                       ],
                       rows: liste.map((patient) {
@@ -368,8 +379,13 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                             DataCell(Text(_valeur(patient['nom']))),
                             DataCell(Text(_valeur(patient['prenom']))),
                             DataCell(Text(_valeur(patient['telephone']))),
+                            DataCell(Text(_valeur(patient['numero_dossier']))),
                             DataCell(
-                              Text(_valeur(patient['numero_dossier'])),
+                              Text(
+                                _dateDerniereConsultation(
+                                  patient['date_derniere_consultation'],
+                                ),
+                              ),
                             ),
                             DataCell(
                               Row(

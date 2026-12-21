@@ -232,4 +232,32 @@ class ActiviteService {
 
     return _objet(reponse, [200]);
   }
+
+  // ==========================================
+  // US07 : SYNCHRONISATION HORS LIGNE
+  // ==========================================
+
+  /// Envoie au serveur les consultations saisies sans réseau.
+  ///
+  /// Renvoie un résultat par consultation : cree, mis_a_jour, ignore ou
+  /// erreur (avec le détail). Renvoyer deux fois le même lot est sans risque.
+  Future<List<Map<String, dynamic>>> synchroniserConsultations(
+    List<Map<String, dynamic>> consultations,
+  ) async {
+    final reponse = await _appeler(
+      'POST',
+      '/consultations/synchroniser/',
+      corps: {'consultations': consultations},
+    );
+
+    final corps = _objet(reponse, [200]);
+    final resultats = corps['resultats'];
+
+    if (resultats is! List) return [];
+
+    return resultats
+        .whereType<Map>()
+        .map((element) => Map<String, dynamic>.from(element))
+        .toList();
+  }
 }

@@ -6,7 +6,7 @@ from rest_framework import serializers
 
 from caisse.models import Ticket
 from patients.models import Patient
-from .models import SuiviConsultation
+from .models import ConflitSync, SuiviConsultation
 
 
 class ConsultationEntreeSerializer(serializers.Serializer):
@@ -50,3 +50,9 @@ class ConsultationEntreeSerializer(serializers.Serializer):
         elif not self.partial and getattr(settings, "SIRASANTE_EXIGER_TICKET", True):
             raise serializers.ValidationError({"ticket_numero": "Pas de consultation sans ticket payé (RG03)."})
         return data
+
+
+class ConflitSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ConflitSync
+        fields = ["id", "entite", "objet_uuid", "detail", "date_detection", "resolu"]

@@ -35,12 +35,14 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
   ];
 
   static const List<AppMenuItem> _menuAdmin = <AppMenuItem>[
+    AppMenuItem('Tableau de bord', Icons.dashboard_rounded),
     AppMenuItem('Utilisateurs', Icons.manage_accounts_rounded),
     AppMenuItem('Rapports', Icons.assignment_rounded),
     AppMenuItem('Paramètres', Icons.settings_rounded),
   ];
 
   static const List<String> _breadcrumbs = <String>[
+    'Tableau de bord',
     'Gestion des utilisateurs',
     'Rapports',
     'Paramètres',
@@ -52,7 +54,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
   bool _chargement = true;
   String? _erreur;
   String _recherche = '';
-  int _pageActive = 0;
+  int _pageActive = 1;
 
   @override
   void initState() {
@@ -225,6 +227,10 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
 
   void _ouvrirPage(int index) {
     if (index < 0 || index >= _breadcrumbs.length) return;
+    if (index == 0) {
+      Navigator.of(context).pop();
+      return;
+    }
     if (index == _pageActive) return;
     setState(() => _pageActive = index);
   }
@@ -950,7 +956,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
       onMenuSelected: _ouvrirPage,
       onDeconnexion: _seDeconnecter,
       child: IndexedStack(
-        index: _pageActive,
+        index: _pageActive - 1,
         children: [
           _construireGestion(),
           _construirePageAttente(

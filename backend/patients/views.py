@@ -1,3 +1,4 @@
+from django.db.models import Max, Q
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
@@ -41,7 +42,12 @@ class ListePatientsMedicalView(generics.ListAPIView):
     et aux sages-femmes.
     """
 
-    queryset = Patient.objects.all().order_by('-date_creation')
+    queryset = Patient.objects.annotate(
+        date_derniere_consultation=Max(
+            'visites__date_reelle',
+            filter=Q(visites__consultation__isnull=False),
+        )
+    ).order_by('-date_creation')
     serializer_class = PatientSerializer
 
     permission_classes = [

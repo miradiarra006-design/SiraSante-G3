@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../services/activite_service.dart';
+import '../../services/stockage_local.dart';
 import '../../services/utilisateur_service.dart';
+import '../../services/uuid_local.dart';
 
 /// US06 : module Consultations. Le soignant retrouve le patient par son
 /// téléphone, puis enregistre la consultation avec sa date réelle de passage
@@ -38,6 +40,20 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
   String? erreur;
   String? succes;
 
+  // --- Mode hors ligne (US07) ---
+  final StockageLocal stockage = StockageLocal();
+  int enAttente = 0;
+  bool synchronisation = false;
+  bool horsLigne = false;
+  List<String> problemes = [];
+  Set<String> refusees = {};
+
+  @override
+  void initState() {
+    super.initState();
+    actualiserFileAttente(synchroniserAuto: true);
+  }
+
   @override
   void dispose() {
     telephone.dispose();
@@ -59,6 +75,15 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
   String dateIso(DateTime d) =>
       '${d.year}-${_deuxChiffres(d.month)}-${_deuxChiffres(d.day)}';
 
+  bool estErreurReseau(Object e) {
+    if (e is ErreurActivite) return e.reseau;
+
+    final texte = e.toString();
+
+    return texte.contains('Connexion au serveur impossible') ||
+        texte.contains('ne répond pas');
+  }
+
   Future<void> chercherPatient() async {
     final numero = telephone.text.trim();
 
@@ -77,15 +102,36 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     try {
       final liste = await widget.service.rechercherPatients(numero);
 
+      await stockage.memoriserPatients(liste);
+
       if (!mounted) return;
 
       setState(() {
         resultats = liste;
         recherche = false;
+        horsLigne = false;
         if (liste.isEmpty) erreur = 'Aucun patient avec ce numéro.';
       });
     } catch (e) {
       if (!mounted) return;
+
+      if (estErreurReseau(e)) {
+        // Hors ligne : on retrouve les patients déjà consultés sur cet appareil.
+        final locaux = await stockage.patientsParTelephone(numero);
+
+        if (!mounted) return;
+
+        setState(() {
+          resultats = locaux;
+          recherche = false;
+          horsLigne = true;
+          erreur = locaux.isEmpty
+              ? "Hors ligne : ce patient n'a jamais été consulté sur cet appareil."
+              : null;
+        });
+
+        return;
+      }
 
       setState(() {
         erreur = e.toString();
@@ -163,6 +209,15 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     if (jour != null) setState(() => datePrevue = jour);
   }
 
+  void viderFormulaire() {
+    ticket.clear();
+    motif.clear();
+    constantes.clear();
+    diagnostic.clear();
+    dateReelle = DateTime.now();
+    datePrevue = null;
+  }
+
   Future<void> enregistrer() async {
     final id = int.tryParse(patient?['id'] ?? '');
 
@@ -173,6 +228,20 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
       return;
     }
 
+    // L'uuid est créé ici, sur l'appareil : si l'envoi est interrompu puis
+    // refait, le serveur reconnaît la consultation et ne la duplique pas.
+    final donnees = <String, dynamic>{
+      'uuid': genererUuid(),
+      'patient': id,
+      'ticket_numero': ticket.text.trim(),
+      'motif': motif.text.trim(),
+      'constantes': constantes.text.trim(),
+      'diagnostic': diagnostic.text.trim(),
+      'date_reelle': dateReelle.toUtc().toIso8601String(),
+      'modifie_le': DateTime.now().toUtc().toIso8601String(),
+      if (datePrevue != null) 'date_prevue': dateIso(datePrevue!),
+    };
+
     setState(() {
       envoi = true;
       erreur = null;
@@ -180,29 +249,15 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     });
 
     try {
-      final resultat = await api.creerConsultation({
-        'patient': id,
-        'ticket_numero': ticket.text.trim(),
-        'motif': motif.text.trim(),
-        'constantes': constantes.text.trim(),
-        'diagnostic': diagnostic.text.trim(),
-        'date_reelle': dateReelle.toUtc().toIso8601String(),
-        if (datePrevue != null) 'date_prevue': dateIso(datePrevue!),
-      });
+      final resultat = await api.creerConsultation(donnees);
 
       if (!mounted) return;
 
       final ecart = resultat['ecart_jours'];
 
-      ticket.clear();
-      motif.clear();
-      constantes.clear();
-      diagnostic.clear();
-
       setState(() {
+        viderFormulaire();
         envoi = false;
-        dateReelle = DateTime.now();
-        datePrevue = null;
         succes = ecart is int && ecart > 0
             ? 'Consultation enregistrée : le patient est venu $ecart jour(s) après la date prévue.'
             : 'Consultation enregistrée.';
@@ -212,11 +267,197 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     } on ErreurActivite catch (e) {
       if (!mounted) return;
 
+      if (e.reseau) {
+        // Pas de réseau : la consultation est gardée sur l'appareil.
+        await stockage.ajouterALaFile(donnees);
+
+        if (!mounted) return;
+
+        setState(() {
+          viderFormulaire();
+          envoi = false;
+          succes =
+              'Pas de réseau : consultation enregistrée sur cet appareil. '
+              'Elle sera envoyée dès le retour de la connexion.';
+        });
+
+        await actualiserFileAttente();
+
+        return;
+      }
+
       setState(() {
-        erreur = e.reseau ? 'Pas de connexion au serveur.' : e.message;
+        erreur = e.message;
         envoi = false;
       });
     }
+  }
+
+  Future<void> actualiserFileAttente({bool synchroniserAuto = false}) async {
+    final file = await stockage.fileAttente();
+
+    if (!mounted) return;
+
+    setState(() => enAttente = file.length);
+
+    if (synchroniserAuto && file.isNotEmpty) {
+      await synchroniser(silencieux: true);
+    }
+  }
+
+  String _detail(dynamic detail) {
+    if (detail is Map) {
+      return detail.entries
+          .map((e) => '${e.key} : ${e.value is List ? (e.value as List).join(' ') : e.value}')
+          .join(' ; ');
+    }
+
+    return '$detail';
+  }
+
+  /// Envoie la file d'attente au serveur. Les consultations acceptées sont
+  /// retirées de la file ; les refusées restent visibles avec leur motif.
+  Future<void> synchroniser({bool silencieux = false}) async {
+    if (synchronisation) return;
+
+    final file = await stockage.fileAttente();
+
+    if (file.isEmpty) return;
+
+    setState(() {
+      synchronisation = true;
+      problemes = [];
+    });
+
+    try {
+      final resultats = await api.synchroniserConsultations(file);
+
+      final restantes = <Map<String, dynamic>>[];
+      final nouveauxProblemes = <String>[];
+      final nouvellesRefusees = <String>{};
+      var envoyees = 0;
+
+      for (final element in file) {
+        final resultat = resultats.firstWhere(
+          (r) => r['uuid'] == element['uuid'],
+          orElse: () => <String, dynamic>{},
+        );
+
+        final statut = resultat['statut'];
+
+        if (statut == 'cree' || statut == 'mis_a_jour' || statut == 'ignore') {
+          envoyees++;
+
+          if (statut == 'ignore' && resultat['detail'] != 'Déjà synchronisée.') {
+            nouveauxProblemes.add(
+              '${element['motif']} : ${_detail(resultat['detail'])}',
+            );
+          }
+        } else {
+          restantes.add(element);
+          nouvellesRefusees.add('${element['uuid']}');
+          nouveauxProblemes.add(
+            '${element['motif']} : ${_detail(resultat['detail'] ?? 'refusée par le serveur')}',
+          );
+        }
+      }
+
+      await stockage.remplacerFileAttente(restantes);
+
+      if (!mounted) return;
+
+      setState(() {
+        problemes = nouveauxProblemes;
+        refusees = nouvellesRefusees;
+        if (envoyees > 0) {
+          succes = '$envoyees consultation(s) envoyée(s) au serveur.';
+        }
+      });
+    } on ErreurActivite catch (e) {
+      if (!mounted) return;
+
+      if (!silencieux) {
+        setState(() {
+          erreur = e.reseau
+              ? 'Toujours pas de réseau : les consultations restent sur cet appareil.'
+              : e.message;
+        });
+      }
+    }
+
+    if (!mounted) return;
+
+    setState(() => synchronisation = false);
+
+    await actualiserFileAttente();
+  }
+
+  Future<void> supprimerRefusees() async {
+    final file = await stockage.fileAttente();
+
+    file.removeWhere((element) => refusees.contains('${element['uuid']}'));
+
+    await stockage.remplacerFileAttente(file);
+
+    if (!mounted) return;
+
+    setState(() {
+      refusees = {};
+      problemes = [];
+    });
+
+    await actualiserFileAttente();
+  }
+
+  Widget _bandeauHorsLigne() {
+    if (enAttente == 0 && !horsLigne && problemes.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4D6),
+        border: Border.all(color: const Color(0xFFE8B94A)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (horsLigne)
+            const Text(
+              'Mode hors ligne : la recherche ne trouve que les patients déjà consultés sur cet appareil.',
+            ),
+          if (enAttente > 0)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$enAttente consultation(s) en attente d\'envoi',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                FilledButton(
+                  onPressed: synchronisation ? null : () => synchroniser(),
+                  child: Text(synchronisation ? 'Envoi...' : 'Synchroniser'),
+                ),
+              ],
+            ),
+          for (final probleme in problemes)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(probleme, style: const TextStyle(color: Colors.red)),
+            ),
+          if (refusees.isNotEmpty)
+            TextButton(
+              onPressed: supprimerRefusees,
+              child: const Text('Supprimer les consultations refusées'),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> valider(Map<String, dynamic> consultation) async {
@@ -337,6 +578,7 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: bleu),
           ),
           const SizedBox(height: 16),
+          _bandeauHorsLigne(),
           Row(
             children: [
               Expanded(

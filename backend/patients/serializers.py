@@ -13,6 +13,7 @@ from .models import (
 # ==========================================
 
 class PatientSerializer(serializers.ModelSerializer):
+    date_derniere_consultation = serializers.SerializerMethodField()
 
     class Meta:
         model = Patient
@@ -28,6 +29,7 @@ class PatientSerializer(serializers.ModelSerializer):
             'quartier',
             'autre_contact',
             'date_creation',
+            'date_derniere_consultation',
         ]
 
         read_only_fields = [
@@ -35,6 +37,19 @@ class PatientSerializer(serializers.ModelSerializer):
             'numero_dossier',
             'date_creation',
         ]
+
+    def get_date_derniere_consultation(self, obj):
+        if hasattr(obj, 'date_derniere_consultation'):
+            return obj.date_derniere_consultation
+
+        return obj.visites.filter(
+            consultation__isnull=False
+        ).order_by(
+            '-date_reelle'
+        ).values_list(
+            'date_reelle',
+            flat=True,
+        ).first()
 
 def validate(self, data):
     date_naissance = data.get('date_naissance')

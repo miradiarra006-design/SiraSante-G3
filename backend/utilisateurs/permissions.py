@@ -5,6 +5,7 @@ from .roles import (
     ACTION_ENCAISSER,
     ACTION_ENREGISTRER_CONSULTATION,
     ACTION_VERIFIER_ASSURANCE,
+    ACTION_VOIR_CONFLITS,
     ACTION_CONSULTER_DOSSIER,
     ACTION_ENREGISTRER_PATIENT,
     ACTION_GERER_UTILISATEURS,
@@ -96,6 +97,13 @@ class PeutEnregistrerConsultation(PermissionAction):
 
     action = ACTION_ENREGISTRER_CONSULTATION
     message = "Votre rôle ne permet pas d'enregistrer une consultation."
+
+
+class PeutVoirConflits(PermissionAction):
+    """RG12 : l'administrateur, le responsable et les médecins consultent les conflits."""
+
+    action = ACTION_VOIR_CONFLITS
+    message = "Votre rôle ne permet pas de consulter les conflits de synchronisation."
 
 
 def permission_module(module):

@@ -15,6 +15,22 @@ class SuiviConsultation(models.Model):
     ticket = models.ForeignKey("caisse.Ticket", null=True, blank=True, on_delete=models.PROTECT,
                                related_name="consultations")
     modifie_le = models.DateTimeField(default=timezone.now)
+    # US07 : consultation saisie sans réseau puis envoyée au serveur.
+    hors_ligne = models.BooleanField(default=False)
+    synchronise_le = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Suivi de la consultation {self.consultation_id}"
+
+
+class ConflitSync(models.Model):
+    """RG12 : la dernière modification gagne, le conflit est journalisé et signalé."""
+
+    entite = models.CharField(max_length=50)
+    objet_uuid = models.UUIDField()
+    detail = models.TextField(blank=True)
+    date_detection = models.DateTimeField(auto_now_add=True)
+    resolu = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"Conflit {self.entite} {self.objet_uuid}"

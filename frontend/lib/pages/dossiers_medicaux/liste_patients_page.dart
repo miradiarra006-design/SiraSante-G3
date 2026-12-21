@@ -377,6 +377,16 @@ class CartePatient extends StatelessWidget {
     required this.vertMedical,
   });
 
+  String _dateDerniereConsultation(Object? valeur) {
+    final date = DateTime.tryParse(valeur?.toString() ?? '');
+    if (date == null) return 'Aucune consultation enregistrée';
+
+    final locale = date.toLocal();
+    final jour = locale.day.toString().padLeft(2, '0');
+    final mois = locale.month.toString().padLeft(2, '0');
+    return 'Dernière consultation : $jour/$mois/${locale.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -431,6 +441,27 @@ class CartePatient extends StatelessWidget {
           ),
 
           const Divider(height: 25),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_month_outlined,
+                size: 17,
+                color: Colors.grey,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  _dateDerniereConsultation(
+                    patient['date_derniere_consultation'],
+                  ),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
 
           Row(
             children: [
