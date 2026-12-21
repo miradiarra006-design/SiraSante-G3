@@ -51,27 +51,46 @@ class PatientSerializer(serializers.ModelSerializer):
             flat=True,
         ).first()
 
-def validate(self, data):
-    date_naissance = data.get('date_naissance')
-    age = data.get('age')
+    def validate(self, data):
+        # Récupérer les valeurs existantes lors d'une modification.
+        valeurs = {}
 
-    if not date_naissance and age is None:
-        raise serializers.ValidationError(
-            "Veuillez renseigner la date de naissance ou l'âge du patient."
+        if self.instance:
+            valeurs = {
+                'nom': self.instance.nom,
+                'date_naissance': self.instance.date_naissance,
+                'age': self.instance.age,
+                'telephone': self.instance.telephone,
+            }
+
+        valeurs.update(data)
+
+        date_naissance = valeurs.get('date_naissance')
+        age = valeurs.get('age')
+
+        # RG : date de naissance ou âge obligatoire.
+        if not date_naissance and age is None:
+            raise serializers.ValidationError(
+                "Veuillez renseigner la date de naissance ou l'âge du patient."
+            )
+
+        # Vérification des doublons.
+        doublons = Patient.objects.filter(
+            nom__iexact=valeurs.get('nom', ''),
+            date_naissance=date_naissance,
+            telephone=valeurs.get('telephone', '')
         )
 
-    doublon = Patient.objects.filter(
-        nom__iexact=data.get('nom', ''),
-        date_naissance=date_naissance,
-        telephone=data.get('telephone', '')
-    ).exists()
+        # Ne pas considérer le patient actuel comme un doublon.
+        if self.instance:
+            doublons = doublons.exclude(pk=self.instance.pk)
 
-    if doublon:
-        raise serializers.ValidationError(
-            "Ce patient existe déjà dans le système."
-        )
+        if doublons.exists():
+            raise serializers.ValidationError(
+                "Ce patient existe déjà dans le système."
+            )
 
-    return data
+        return data
 
 
 # ==========================================
