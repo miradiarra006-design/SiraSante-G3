@@ -69,11 +69,11 @@ class _ConnexionPageState extends State<ConnexionPage> {
 
     try {
       _service.definirAuthentification(username, password);
-      final profil = await _service.obtenirMonProfil();
+      final profil = await _service.chargerProfil();
 
       if (!mounted) return;
 
-      final role = (profil['role'] ?? '').toString().trim();
+      final role = profil.role.trim();
       final roleNormalise = role.toLowerCase();
 
       Widget destination;
