@@ -1,3 +1,118 @@
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
-# Create your models here.
+
+class Medicament(models.Model):
+    """Catalogue des médicaments du CSCOM."""
+
+    class Forme(models.TextChoices):
+        COMPRIME = "COMPRIME", "Comprimé"
+        GELULE = "GELULE", "Gélule"
+        SIROP = "SIROP", "Sirop"
+        INJECTABLE = "INJECTABLE", "Injectable"
+        POMMADE = "POMMADE", "Pommade"
+        AUTRE = "AUTRE", "Autre"
+
+    code = models.CharField(max_length=30, unique=True)
+    nom = models.CharField(max_length=150)
+    dosage = models.CharField(max_length=100, blank=True)
+    forme = models.CharField(
+        max_length=20,
+        choices=Forme.choices,
+        default=Forme.AUTRE,
+    )
+    unite = models.CharField(max_length=50)
+    actif = models.BooleanField(default=True)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.nom} {self.dosage}".strip()
+
+
+class Fournisseur(models.Model):
+    """Fournisseur enregistré dans SiraSanté."""
+
+    nom = models.CharField(max_length=150, unique=True)
+    telephone = models.CharField(max_length=30)
+    adresse = models.TextField()
+    email = models.EmailField(blank=True)
+    personne_contact = models.CharField(max_length=150, blank=True)
+    actif = models.BooleanField(default=True)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.nom
+
+
+class Commande(models.Model):
+    """Commande de médicaments auprès d'un fournisseur."""
+
+    class Statut(models.TextChoices):
+        BROUILLON = "BROUILLON", "Brouillon"
+        ENVOYEE = "ENVOYEE", "Envoyée"
+        PARTIELLEMENT_RECUE = "PARTIELLEMENT_RECUE", "Partiellement reçue"
+        RECUE = "RECUE", "Entièrement reçue"
+        ANNULEE = "ANNULEE", "Annulée"
+
+    numero = models.CharField(max_length=30, unique=True, null=True, blank=True)
+    fournisseur = models.ForeignKey(
+        Fournisseur,
+        on_delete=models.PROTECT,
+        related_name="commandes",
+    )
+    date_commande = models.DateField(default=timezone.localdate)
+    statut = models.CharField(
+        max_length=25,
+        choices=Statut.choices,
+        default=Statut.BROUILLON,
+    )
+    cree_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="commandes_pharmacie_creees",
+    )
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if not self.numero:
+            self.numero = f"CMD-{timezone.localdate():%Y%m%d}-{self.pk:05d}"
+            super().save(update_fields=["numero"])
+
+    def __str__(self):
+        return self.numero or f"Commande {self.pk}"
+
+
+class LigneCommande(models.Model):
+    """Médicament et quantité figurant dans une commande."""
+
+    commande = models.ForeignKey(
+        Commande,
+        on_delete=models.CASCADE,
+        related_name="lignes",
+    )
+    medicament = models.ForeignKey(
+        Medicament,
+        on_delete=models.PROTECT,
+        related_name="lignes_commande",
+    )
+    quantite = models.PositiveIntegerField()
+    prix_unitaire = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["commande", "medicament"],
+                name="unique_medicament_par_commande",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0),
+                name="quantite_commande_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.medicament} - {self.quantite}"

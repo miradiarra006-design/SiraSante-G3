@@ -18,4 +18,5 @@ urlpatterns = [
     # API caisse et assurances
     path('api/', include('caisse.urls')),
     path('api/', include('assurances.urls')),
+    path('api/', include('pharmacie.urls')),
 ]
