@@ -1,14 +1,15 @@
-from rest_framework import generics
+from rest_framework import generics, serializers
 from rest_framework.permissions import IsAuthenticated
 
 from utilisateurs.permissions import permission_module
 from utilisateurs.roles import MODULE_PHARMACIE
 
-from .models import Medicament, Fournisseur, Commande
+from .models import Medicament, Fournisseur, Commande, ReceptionCommande, StockMedicament
 from .serializers import (
     MedicamentSerializer,
     FournisseurSerializer,
     CommandeSerializer,
+    ReceptionCommandeSerializer,
 )
 
 
@@ -106,4 +107,72 @@ class DetailCommandeView(generics.RetrieveAPIView):
     )
 
     serializer_class = CommandeSerializer
+    permission_classes = PHARMACIE_PERMISSIONS
+
+# ==========================================
+# RECEPTION DES COMMANDES
+# US09
+# ==========================================
+
+class ListeCreerReceptionView(generics.ListCreateAPIView):
+    """
+    Consulter et enregistrer les réceptions de commandes.
+    """
+
+    queryset = ReceptionCommande.objects.select_related(
+        "commande",
+        "receptionnee_par",
+    ).prefetch_related(
+        "lignes__ligne_commande__medicament"
+    ).order_by("-date_reception")
+
+    serializer_class = ReceptionCommandeSerializer
+    permission_classes = PHARMACIE_PERMISSIONS
+
+
+# ==========================================
+# CONSULTATION DU STOCK
+# US09
+# ==========================================
+
+class StockMedicamentSerializer(serializers.ModelSerializer):
+
+    medicament_nom = serializers.CharField(
+        source="medicament.nom",
+        read_only=True,
+    )
+
+    medicament_code = serializers.CharField(
+        source="medicament.code",
+        read_only=True,
+    )
+
+    medicament_unite = serializers.CharField(
+        source="medicament.unite",
+        read_only=True,
+    )
+
+    class Meta:
+        model = StockMedicament
+        fields = [
+            "id",
+            "medicament",
+            "medicament_nom",
+            "medicament_code",
+            "medicament_unite",
+            "quantite",
+            "date_modification",
+        ]
+
+
+class ListeStockMedicamentView(generics.ListAPIView):
+    """
+    Consulter les quantités disponibles en stock.
+    """
+
+    queryset = StockMedicament.objects.select_related(
+        "medicament"
+    ).order_by("medicament__nom")
+
+    serializer_class = StockMedicamentSerializer
     permission_classes = PHARMACIE_PERMISSIONS

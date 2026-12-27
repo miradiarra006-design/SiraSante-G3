@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/profil.dart';
 
-/// Erreur métier lisible par l'utilisateur (identifiants, rôle, réseau).
+/// Erreur métier lisible par l'utilisateur.
 class ErreurProfil implements Exception {
   final String message;
   final bool sansRole;
@@ -24,39 +24,42 @@ class UtilisateurService {
   String? _authToken;
   Profil? _profil;
 
-  /// Profil du compte connecté (rôle, modules autorisés).
   Profil? get profil => _profil;
 
+  /// Définit les identifiants pour les prochaines requêtes.
   void definirAuthentification(String username, String password) {
-    _authToken = base64Encode(utf8.encode('$username:$password'));
+    _authToken = base64Encode(
+      utf8.encode('$username:$password'),
+    );
   }
 
+  /// Efface les informations de la session.
   void oublierProfil() {
     _authToken = null;
     _profil = null;
   }
 
+  /// En-têtes HTTP communs.
   Map<String, String> get headers => {
         'Content-Type': 'application/json; charset=utf-8',
         if (_authToken != null)
           'Authorization': 'Basic $_authToken',
       };
 
-  /// Charge le profil du compte connecté : rôle, tableau de bord et
-  /// modules autorisés.
-  ///
-  /// C'est le seul appel nécessaire à la connexion : il valide les
-  /// identifiants et renvoie le rôle décidé par Django.
+  // ==========================================
+  // PROFIL ET AUTHENTIFICATION
+  // ==========================================
+
   Future<Profil> chargerProfil() async {
-    final response = await _get(Uri.parse('$baseUrl/moi/'));
+    final response = await _get(
+      Uri.parse('$baseUrl/moi/'),
+    );
 
     final corps = _lireJson(response);
 
     if (response.statusCode == 200) {
       final profil = Profil.depuisJson(corps);
-
       _profil = profil;
-
       return profil;
     }
 
@@ -67,10 +70,8 @@ class UtilisateurService {
     }
 
     if (response.statusCode == 403) {
-      final message = corps['detail']?.toString();
-
       throw ErreurProfil(
-        message ??
+        corps['detail']?.toString() ??
             "Ce compte n'a pas accès à l'application. "
                 "Contactez l'administrateur.",
         sansRole: corps['code'] == 'sans_role',
@@ -79,9 +80,30 @@ class UtilisateurService {
 
     throw ErreurProfil(
       'Impossible de récupérer le profil '
-      '(code ${response.statusCode}).',
+      '(code ${response.statusCode}) : '
+      '${_messageErreur(response)}',
     );
   }
+
+  Future<Map<String, dynamic>> obtenirMonProfil() async {
+    final response = await _get(
+      Uri.parse('$baseUrl/utilisateurs/moi/'),
+    );
+
+    if (response.statusCode == 200) {
+      return _lireJson(response);
+    }
+
+    throw Exception(
+      'Impossible de récupérer mon profil '
+      '(code ${response.statusCode}) : '
+      '${_messageErreur(response)}',
+    );
+  }
+
+  // ==========================================
+  // UTILISATEURS
+  // ==========================================
 
   Future<List<dynamic>> obtenirUtilisateurs() async {
     final response = await _get(
@@ -89,7 +111,9 @@ class UtilisateurService {
     );
 
     if (response.statusCode == 200) {
-      return jsonDecode(utf8.decode(response.bodyBytes));
+      return jsonDecode(
+        utf8.decode(response.bodyBytes),
+      );
     }
 
     if (response.statusCode == 403) {
@@ -99,22 +123,15 @@ class UtilisateurService {
     }
 
     throw Exception(
-      'Impossible de charger les utilisateurs : ${response.body}',
+      'Impossible de charger les utilisateurs '
+      '(code ${response.statusCode}) : '
+      '${_messageErreur(response)}',
     );
   }
-  Future<Map<String, dynamic>> obtenirMonProfil() async {
-  final response = await _get(
-    Uri.parse('$baseUrl/utilisateurs/moi/'),
-  );
 
-  if (response.statusCode == 200) {
-    return _lireJson(response);
-  }
-
-  throw Exception('Impossible de récupérer mon profil.');
-}
-
-  Future<void> creerUtilisateur(Map<String, dynamic> donnees) async {
+  Future<void> creerUtilisateur(
+    Map<String, dynamic> donnees,
+  ) async {
     final response = await _envoyer(
       'POST',
       Uri.parse('$baseUrl/utilisateurs/'),
@@ -122,7 +139,9 @@ class UtilisateurService {
     );
 
     if (response.statusCode != 201) {
-      throw Exception('Erreur de création : ${response.body}');
+      throw Exception(
+        'Erreur de création : ${_messageErreur(response)}',
+      );
     }
   }
 
@@ -137,9 +156,15 @@ class UtilisateurService {
     );
 
     if (response.statusCode != 200) {
-      throw Exception('Erreur de modification : ${response.body}');
+      throw Exception(
+        'Erreur de modification : ${_messageErreur(response)}',
+      );
     }
   }
+
+  // ==========================================
+  // PATIENTS
+  // ==========================================
 
   Future<List<Map<String, String>>> rechercherPatients(
     String telephone,
@@ -181,32 +206,84 @@ class UtilisateurService {
     }
 
     throw Exception(
-      'Erreur lors de la recherche : ${response.body}',
+      'Erreur lors de la recherche '
+      '(code ${response.statusCode}) : '
+      '${_messageErreur(response)}',
     );
   }
+
   Future<List<dynamic>> obtenirPatients() async {
-  final response = await _get(
-    Uri.parse('$baseUrl/patients/'),
-  );
+    final response = await _get(
+      Uri.parse('$baseUrl/patients/'),
+    );
 
-  if (response.statusCode == 200) {
-    return jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode == 200) {
+      return jsonDecode(
+        utf8.decode(response.bodyBytes),
+      );
+    }
+
+    throw Exception(
+      'Impossible de charger les patients '
+      '(code ${response.statusCode}) : '
+      '${_messageErreur(response)}',
+    );
   }
 
-  throw Exception('Impossible de charger les patients.');
-}
+  Future<Map<String, dynamic>> obtenirDossierMedical(
+    int id,
+  ) async {
+    final response = await _get(
+      Uri.parse('$baseUrl/patients/$id/dossier/'),
+    );
 
-Future<Map<String, dynamic>> obtenirDossierMedical(int id) async {
-  final response = await _get(
-    Uri.parse('$baseUrl/patients/$id/dossier/'),
-  );
+    if (response.statusCode == 200) {
+      return _lireJson(response);
+    }
 
-  if (response.statusCode == 200) {
-    return _lireJson(response);
+    throw Exception(
+      'Impossible de charger le dossier médical '
+      '(code ${response.statusCode}) : '
+      '${_messageErreur(response)}',
+    );
   }
 
-  throw Exception('Impossible de charger le dossier médical.');
-}
+  Future<Map<String, dynamic>> enregistrerPatient(
+    Map<String, dynamic> donnees,
+  ) async {
+    final response = await _envoyer(
+      'POST',
+      Uri.parse('$baseUrl/patients/enregistrer/'),
+      donnees,
+    );
+
+    final resultat = _lireJson(response);
+
+    if (response.statusCode == 201) {
+      return resultat;
+    }
+
+    if (response.statusCode == 400) {
+      throw Exception('Données invalides : $resultat');
+    }
+
+    if (response.statusCode == 403) {
+      throw Exception(
+        'Accès refusé : vous devez être agent d’accueil.',
+      );
+    }
+
+    if (response.statusCode == 401) {
+      throw Exception(
+        'Votre session a expiré. Reconnectez-vous.',
+      );
+    }
+
+    throw Exception(
+      'Erreur lors de l’enregistrement '
+      '(code ${response.statusCode}) : $resultat',
+    );
+  }
 
   // ==========================================
   // OUTILS RÉSEAU
@@ -243,12 +320,16 @@ Future<Map<String, dynamic>> obtenirDossierMedical(int id) async {
           return await http
               .post(uri, headers: headers, body: corps)
               .timeout(_delai);
+
         case 'PATCH':
           return await http
               .patch(uri, headers: headers, body: corps)
               .timeout(_delai);
+
         default:
-          throw ErreurProfil('Méthode HTTP non supportée : $methode');
+          throw ErreurProfil(
+            'Méthode HTTP non supportée : $methode',
+          );
       }
     } on TimeoutException {
       throw const ErreurProfil(
@@ -263,55 +344,38 @@ Future<Map<String, dynamic>> obtenirDossierMedical(int id) async {
     }
   }
 
+  // ==========================================
+  // LECTURE DES RÉPONSES
+  // ==========================================
+
   Map<String, dynamic> _lireJson(http.Response response) {
-    if (response.bodyBytes.isEmpty) return <String, dynamic>{};
+    if (response.bodyBytes.isEmpty) {
+      return <String, dynamic>{};
+    }
 
     try {
       final decode = jsonDecode(
         utf8.decode(response.bodyBytes),
       );
 
-      if (decode is Map<String, dynamic>) return decode;
+      if (decode is Map<String, dynamic>) {
+        return decode;
+      }
 
-      return <String, dynamic>{'detail': decode.toString()};
+      return <String, dynamic>{
+        'detail': decode.toString(),
+      };
     } catch (_) {
       return <String, dynamic>{
         'detail': utf8.decode(response.bodyBytes),
       };
     }
   }
-  Future<Map<String, dynamic>> enregistrerPatient(
-  Map<String, dynamic> donnees,
-) async {
-  final response = await http.post(
-    Uri.parse('$baseUrl/patients/enregistrer/'),
-    headers: headers,
-    body: jsonEncode(donnees),
-  );
 
-  final resultat = jsonDecode(
-    utf8.decode(response.bodyBytes),
-  );
+  String _messageErreur(http.Response response) {
+    final corps = _lireJson(response);
 
-  if (response.statusCode == 201) {
-    return Map<String, dynamic>.from(resultat);
+    return corps['detail']?.toString() ??
+        corps.toString();
   }
-
-  if (response.statusCode == 400) {
-    throw Exception('Données invalides : $resultat');
-  }
-
-  if (response.statusCode == 403) {
-    throw Exception(
-      'Accès refusé : vous devez être agent d’accueil.',
-    );
-  }
-
-  if (response.statusCode == 401) {
-    throw Exception('Votre session a expiré. Reconnectez-vous.');
-  }
-
-  throw Exception('Erreur lors de l’enregistrement : $resultat');
-}
-
 }

@@ -1,7 +1,15 @@
 from django.contrib.auth.models import Group, User
 from rest_framework.test import APITestCase
 
-from .models import Medicament, Fournisseur, Commande
+from .models import (
+    Medicament,
+    Fournisseur,
+    Commande,
+    LigneCommande,
+    ReceptionCommande,
+    LigneReception,
+    StockMedicament,
+)
 
 
 def creer_utilisateur(role, nom="test"):
@@ -35,6 +43,29 @@ class PharmacieTests(APITestCase):
             unite="comprimé",
         )
 
+    # ==========================================
+    # OUTIL DE CRÉATION D'UNE COMMANDE
+    # ==========================================
+
+    def creer_commande_avec_ligne(self, quantite=100):
+        commande = Commande.objects.create(
+            fournisseur=self.fournisseur,
+            cree_par=self.pharmacien,
+        )
+
+        ligne = LigneCommande.objects.create(
+            commande=commande,
+            medicament=self.medicament,
+            quantite=quantite,
+            prix_unitaire=50,
+        )
+
+        return commande, ligne
+
+    # ==========================================
+    # TESTS US08 : MÉDICAMENTS
+    # ==========================================
+
     def test_enregistrer_medicament(self):
         reponse = self.client.post(
             "/api/pharmacie/medicaments/",
@@ -59,6 +90,10 @@ class PharmacieTests(APITestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(len(reponse.data), 1)
 
+    # ==========================================
+    # TESTS US08 : FOURNISSEURS
+    # ==========================================
+
     def test_enregistrer_fournisseur(self):
         reponse = self.client.post(
             "/api/pharmacie/fournisseurs/",
@@ -77,6 +112,10 @@ class PharmacieTests(APITestCase):
                 nom="Grossiste Santé"
             ).exists()
         )
+
+    # ==========================================
+    # TESTS US08 : COMMANDES
+    # ==========================================
 
     def test_creer_commande(self):
         reponse = self.client.post(
@@ -128,6 +167,10 @@ class PharmacieTests(APITestCase):
         self.assertEqual(len(reponse.data), 1)
         self.assertEqual(reponse.data[0]["id"], commande.pk)
 
+    # ==========================================
+    # TESTS US08 : AUTORISATIONS
+    # ==========================================
+
     def test_pharmacien_autorise(self):
         reponse = self.client.get("/api/pharmacie/medicaments/")
         self.assertEqual(reponse.status_code, 200)
@@ -146,3 +189,132 @@ class PharmacieTests(APITestCase):
         reponse = self.client.get("/api/pharmacie/medicaments/")
 
         self.assertIn(reponse.status_code, (401, 403))
+
+    # ==========================================
+    # TESTS US09 : RÉCEPTION DES COMMANDES
+    # ==========================================
+
+    def test_enregistrer_reception_partielle(self):
+        commande, ligne = self.creer_commande_avec_ligne(100)
+
+        reponse = self.client.post(
+            "/api/pharmacie/receptions/",
+            {
+                "commande": commande.pk,
+                "observation": "Première livraison",
+                "lignes": [
+                    {
+                        "ligne_commande": ligne.pk,
+                        "quantite_recue": 40,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 201)
+
+        commande.refresh_from_db()
+
+        self.assertEqual(
+            commande.statut,
+            Commande.Statut.PARTIELLEMENT_RECUE,
+        )
+
+        stock = StockMedicament.objects.get(
+            medicament=self.medicament
+        )
+
+        self.assertEqual(stock.quantite, 40)
+        self.assertEqual(ReceptionCommande.objects.count(), 1)
+        self.assertEqual(LigneReception.objects.count(), 1)
+
+    def test_enregistrer_reception_totale(self):
+        commande, ligne = self.creer_commande_avec_ligne(100)
+
+        premiere_reception = self.client.post(
+            "/api/pharmacie/receptions/",
+            {
+                "commande": commande.pk,
+                "lignes": [
+                    {
+                        "ligne_commande": ligne.pk,
+                        "quantite_recue": 40,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(premiere_reception.status_code, 201)
+
+        deuxieme_reception = self.client.post(
+            "/api/pharmacie/receptions/",
+            {
+                "commande": commande.pk,
+                "lignes": [
+                    {
+                        "ligne_commande": ligne.pk,
+                        "quantite_recue": 60,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(deuxieme_reception.status_code, 201)
+
+        commande.refresh_from_db()
+
+        self.assertEqual(
+            commande.statut,
+            Commande.Statut.RECUE,
+        )
+
+        stock = StockMedicament.objects.get(
+            medicament=self.medicament
+        )
+
+        self.assertEqual(stock.quantite, 100)
+
+    def test_refuser_quantite_superieure_au_reste(self):
+        commande, ligne = self.creer_commande_avec_ligne(100)
+
+        reponse = self.client.post(
+            "/api/pharmacie/receptions/",
+            {
+                "commande": commande.pk,
+                "lignes": [
+                    {
+                        "ligne_commande": ligne.pk,
+                        "quantite_recue": 150,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 400)
+
+        self.assertFalse(
+            StockMedicament.objects.filter(
+                medicament=self.medicament
+            ).exists()
+        )
+
+    def test_consulter_stock(self):
+        StockMedicament.objects.create(
+            medicament=self.medicament,
+            quantite=75,
+        )
+
+        reponse = self.client.get("/api/pharmacie/stock/")
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(len(reponse.data), 1)
+        self.assertEqual(reponse.data[0]["quantite"], 75)
+
+        self.assertEqual(
+            reponse.data[0]["medicament_nom"],
+            self.medicament.nom,
+        )
