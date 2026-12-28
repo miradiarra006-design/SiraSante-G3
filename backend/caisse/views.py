@@ -23,6 +23,7 @@ from .models import (
     SessionCaisse,
     MouvementCaisse,
     HistoriqueModification,
+    RapportFinancier
 )
 from .serializers import (
     PaiementSerializer,
@@ -34,6 +35,7 @@ from .serializers import (
     ClotureCaisseSerializer,
     TicketModificationSerializer,
     MouvementModificationSerializer,
+    RapportFinancierSerializer
 )
 import calendar
 from .tarifs import age_en_annees, categorie_pour
@@ -955,3 +957,336 @@ class SessionCaisseViewSet(
             },
             status=status.HTTP_200_OK,
         )
+class RapportFinancierViewSet(viewsets.GenericViewSet):
+    """
+    US18 : génération d'un rapport financier mensuel au format PDF.
+    """
+
+    queryset = RapportFinancier.objects.all()
+
+    serializer_class = RapportFinancierSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        permission_module(MODULE_CAISSE)
+    ]
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="generer"
+    )
+    def generer(self, request):
+        """
+        Génère un rapport financier pour un mois et une année.
+        Retourne un fichier PDF téléchargeable.
+        """
+
+        # 1. Récupérer les paramètres.
+        mois = request.query_params.get("mois")
+        annee = request.query_params.get("annee")
+
+        if not mois or not annee:
+            raise ValidationError({
+                "detail": "Les paramètres mois et annee sont obligatoires."
+            })
+
+        try:
+            mois = int(mois)
+            annee = int(annee)
+
+        except (ValueError, TypeError):
+            raise ValidationError({
+                "detail": "Le mois et l'année doivent être des nombres."
+            })
+
+        # 2. Valider les paramètres.
+        serializer = RapportFinancierSerializer(
+            data={
+                "mois": mois,
+                "annee": annee
+            }
+        )
+
+        serializer.is_valid(raise_exception=True)
+
+        # 3. Déterminer les dates de la période.
+        dernier_jour = calendar.monthrange(
+            annee,
+            mois
+        )[1]
+
+        debut = timezone.make_aware(
+            datetime.combine(
+                datetime(annee, mois, 1).date(),
+                time.min
+            )
+        )
+
+        if mois == 12:
+            fin = timezone.make_aware(
+                datetime.combine(
+                    datetime(annee + 1, 1, 1).date(),
+                    time.min
+                )
+            )
+        else:
+            fin = timezone.make_aware(
+                datetime.combine(
+                    datetime(annee, mois + 1, 1).date(),
+                    time.min
+                )
+            )
+
+        # 4. Récupérer les mouvements de caisse.
+        mouvements = MouvementCaisse.objects.filter(
+            dateOperation__gte=debut,
+            dateOperation__lt=fin
+        )
+
+        total_entrees = (
+            mouvements.filter(
+                type=MouvementCaisse.Type.ENTREE
+            ).aggregate(
+                total=Sum("montant")
+            )["total"] or 0
+        )
+
+        total_sorties = (
+            mouvements.filter(
+                type=MouvementCaisse.Type.SORTIE
+            ).aggregate(
+                total=Sum("montant")
+            )["total"] or 0
+        )
+
+        solde_mensuel = total_entrees - total_sorties
+
+        # 5. Calculer les remboursements.
+        total_remboursements = (
+            mouvements.filter(
+                type=MouvementCaisse.Type.SORTIE,
+                motif__icontains="remboursement"
+            ).aggregate(
+                total=Sum("montant")
+            )["total"] or 0
+        )
+
+        # 6. Récupérer les paiements.
+        paiements = Paiement.objects.filter(
+            date_paiement__gte=debut,
+            date_paiement__lt=fin
+        )
+
+        total_paiements = (
+            paiements.aggregate(
+                total=Sum("montant")
+            )["total"] or 0
+        )
+
+        paiements_especes = (
+            paiements.filter(
+                mode=Paiement.Mode.ESPECES
+            ).aggregate(
+                total=Sum("montant")
+            )["total"] or 0
+        )
+
+        paiements_mobile_money = (
+            paiements.filter(
+                mode=Paiement.Mode.MOBILE_MONEY
+            ).aggregate(
+                total=Sum("montant")
+            )["total"] or 0
+        )
+
+        nombre_paiements = paiements.count()
+
+        # 7. Calculer les tickets du mois.
+        tickets = Ticket.objects.filter(
+            date_creation__gte=debut,
+            date_creation__lt=fin
+        )
+
+        nombre_tickets = tickets.count()
+
+        tickets_payes = tickets.filter(
+            statut=Ticket.Statut.PAYE
+        ).count()
+
+        tickets_en_attente = tickets.filter(
+            statut=Ticket.Statut.EN_ATTENTE
+        ).count()
+
+        tickets_differes = tickets.filter(
+            statut=Ticket.Statut.DIFFERE
+        ).count()
+
+        tickets_annules = tickets.filter(
+            statut=Ticket.Statut.ANNULE
+        ).count()
+
+        # 8. Enregistrer la génération du rapport.
+        rapport = RapportFinancier.objects.create(
+            mois=mois,
+            annee=annee,
+            type="FINANCIER_MENSUEL"
+        )
+
+        # 9. Préparer le PDF.
+        buffer = BytesIO()
+
+        document = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=2 * cm,
+            leftMargin=2 * cm,
+            topMargin=2 * cm,
+            bottomMargin=2 * cm
+        )
+
+        styles = getSampleStyleSheet()
+
+        elements = []
+
+        elements.append(
+            Paragraph(
+                "CSCOM BENKADI",
+                styles["Title"]
+            )
+        )
+
+        elements.append(
+            Paragraph(
+                "RAPPORT FINANCIER MENSUEL",
+                styles["Heading1"]
+            )
+        )
+
+        elements.append(
+            Paragraph(
+                f"Période : {mois:02d}/{annee}",
+                styles["Heading2"]
+            )
+        )
+
+        elements.append(Spacer(1, 20))
+
+        elements.append(
+            Paragraph(
+                f"Date de génération : "
+                f"{timezone.localtime(rapport.dateGeneration):%d/%m/%Y %H:%M}",
+                styles["Normal"]
+            )
+        )
+
+        elements.append(Spacer(1, 20))
+
+        # Tableau financier.
+        donnees_financieres = [
+            ["INDICATEUR", "MONTANT (FCFA)"],
+            ["Total des entrées", f"{total_entrees:,}".replace(",", " ")],
+            ["Total des sorties", f"{total_sorties:,}".replace(",", " ")],
+            ["Solde mensuel", f"{solde_mensuel:,}".replace(",", " ")],
+            [
+                "Total des remboursements",
+                f"{total_remboursements:,}".replace(",", " ")
+            ],
+            [
+                "Total des paiements",
+                f"{total_paiements:,}".replace(",", " ")
+            ],
+            [
+                "Paiements en espèces",
+                f"{paiements_especes:,}".replace(",", " ")
+            ],
+            [
+                "Paiements Mobile Money",
+                f"{paiements_mobile_money:,}".replace(",", " ")
+            ]
+        ]
+
+        tableau_financier = Table(
+            donnees_financieres,
+            colWidths=[10 * cm, 6 * cm]
+        )
+
+        tableau_financier.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#123B68")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+                ("PADDING", (0, 0), (-1, -1), 8),
+                ("BACKGROUND", (0, 1), (-1, -1), colors.whitesmoke)
+            ])
+        )
+
+        elements.append(tableau_financier)
+
+        elements.append(Spacer(1, 25))
+
+        # Tableau des tickets.
+        elements.append(
+            Paragraph(
+                "STATISTIQUES DES TICKETS",
+                styles["Heading2"]
+            )
+        )
+
+        donnees_tickets = [
+            ["INDICATEUR", "NOMBRE"],
+            ["Total des tickets", str(nombre_tickets)],
+            ["Tickets payés", str(tickets_payes)],
+            ["Tickets en attente", str(tickets_en_attente)],
+            ["Tickets différés", str(tickets_differes)],
+            ["Tickets annulés", str(tickets_annules)],
+            ["Nombre de paiements", str(nombre_paiements)]
+        ]
+
+        tableau_tickets = Table(
+            donnees_tickets,
+            colWidths=[10 * cm, 6 * cm]
+        )
+
+        tableau_tickets.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#D99A00")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ALIGN", (1, 1), (-1, -1), "CENTER"),
+                ("PADDING", (0, 0), (-1, -1), 8)
+            ])
+        )
+
+        elements.append(tableau_tickets)
+
+        elements.append(Spacer(1, 30))
+
+        elements.append(
+            Paragraph(
+                "Document généré automatiquement par SiraSanté.",
+                styles["Italic"]
+            )
+        )
+
+        # 10. Construire le PDF.
+        document.build(elements)
+
+        pdf = buffer.getvalue()
+
+        buffer.close()
+
+        # 11. Retourner le fichier PDF.
+        response = HttpResponse(
+            pdf,
+            content_type="application/pdf"
+        )
+
+        response["Content-Disposition"] = (
+            f'attachment; filename="rapport_financier_{mois:02d}_{annee}.pdf"'
+        )
+
+        return response    

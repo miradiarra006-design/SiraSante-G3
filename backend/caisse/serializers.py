@@ -8,6 +8,9 @@ from .models import (
     SessionCaisse,
     MouvementCaisse,
     HistoriqueModification,
+    RapportFinancier
+
+
 )
 
 from .tarifs import age_en_annees, categorie_pour
@@ -349,4 +352,39 @@ class MouvementModificationSerializer(serializers.Serializer):
         max_length=500,
         allow_blank=False,
         trim_whitespace=True
-    )
+    )    
+
+class RapportFinancierSerializer(serializers.ModelSerializer):
+    """US18 : sérialisation des rapports financiers."""
+
+    class Meta:
+        model = RapportFinancier
+
+        fields = [
+            "id",
+            "mois",
+            "annee",
+            "type",
+            "dateGeneration"
+        ]
+
+        read_only_fields = [
+            "id",
+            "dateGeneration"
+        ]
+
+    def validate_mois(self, value):
+        if value < 1 or value > 12:
+            raise serializers.ValidationError(
+                "Le mois doit être compris entre 1 et 12."
+            )
+
+        return value
+
+    def validate_annee(self, value):
+        if value < 2000 or value > 2100:
+            raise serializers.ValidationError(
+                "L'année doit être comprise entre 2000 et 2100."
+            )
+
+        return value    

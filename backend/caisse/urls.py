@@ -4,7 +4,8 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     TarifListe,
     TicketViewSet,
-    SessionCaisseViewSet
+    SessionCaisseViewSet,
+    RapportFinancierViewSet
 
 )
 
@@ -21,6 +22,11 @@ router.register(
     "sessions",
     SessionCaisseViewSet,
     basename="session-caisse"
+)
+router.register(
+    "rapports-financiers",
+    RapportFinancierViewSet,
+    basename="rapport-financier"
 )
 
 

@@ -282,3 +282,23 @@ class HistoriqueModification(models.Model):
             f"Modification {self.type_element} "
             f"du {self.dateModification:%d/%m/%Y %H:%M}"
         )
+class RapportFinancier(models.Model):
+    """US18 : rapport financier mensuel."""
+
+    mois = models.PositiveSmallIntegerField()
+    annee = models.PositiveSmallIntegerField()
+
+    type = models.CharField(
+        max_length=50,
+        default="FINANCIER_MENSUEL"
+    )
+
+    dateGeneration = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        ordering = ["-annee", "-mois", "-dateGeneration"]
+
+    def __str__(self):
+        return f"Rapport financier {self.mois:02d}/{self.annee}"        

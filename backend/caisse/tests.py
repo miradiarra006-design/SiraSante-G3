@@ -13,6 +13,7 @@ from caisse.models import (
     MouvementCaisse,
     Paiement,
     HistoriqueModification,
+    RapportFinancier,
 
 
 )
@@ -1320,3 +1321,134 @@ class US17ModificationTests(APITestCase):
 # =====================================================
 # US18 : TESTS DU RAPPORT FINANCIER MENSUEL PDF
 # =====================================================
+
+class US18RapportFinancierTests(APITestCase):
+
+    def setUp(self):
+        self.caissier = creer_utilisateur("Caissier")
+        self.client.force_authenticate(self.caissier)
+
+        self.url = "/api/rapports-financiers/generer/"
+
+    # -------------------------------------------------
+    # TEST 1 : Générer un rapport financier PDF
+    # -------------------------------------------------
+
+    def test_generer_rapport_financier_pdf(self):
+
+        response = self.client.get(
+            self.url,
+            {
+                "mois": 12,
+                "annee": 2026
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        # Vérifier que la réponse est bien un PDF.
+        self.assertEqual(
+            response["Content-Type"],
+            "application/pdf"
+        )
+
+        # Vérifier que le fichier commence par la signature PDF.
+        self.assertTrue(
+            response.content.startswith(b"%PDF")
+        )
+
+        # Vérifier le nom du fichier téléchargé.
+        self.assertIn(
+            "rapport_financier_12_2026.pdf",
+            response["Content-Disposition"]
+        )
+
+        # Vérifier que le rapport a été enregistré.
+        self.assertEqual(
+            RapportFinancier.objects.count(),
+            1
+        )
+
+        rapport = RapportFinancier.objects.first()
+
+        self.assertEqual(rapport.mois, 12)
+        self.assertEqual(rapport.annee, 2026)
+        self.assertEqual(rapport.type, "FINANCIER_MENSUEL")
+
+    # -------------------------------------------------
+    # TEST 2 : Refuser un mois invalide
+    # -------------------------------------------------
+
+    def test_refuser_mois_invalide(self):
+
+        response = self.client.get(
+            self.url,
+            {
+                "mois": 13,
+                "annee": 2026
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertEqual(
+            RapportFinancier.objects.count(),
+            0
+        )
+
+    # -------------------------------------------------
+    # TEST 3 : Refuser une année invalide
+    # -------------------------------------------------
+
+    def test_refuser_annee_invalide(self):
+
+        response = self.client.get(
+            self.url,
+            {
+                "mois": 12,
+                "annee": 1999
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertEqual(
+            RapportFinancier.objects.count(),
+            0
+        )
+
+    # -------------------------------------------------
+    # TEST 4 : Refuser les paramètres non numériques
+    # -------------------------------------------------
+
+    def test_refuser_parametres_non_numeriques(self):
+
+        response = self.client.get(
+            self.url,
+            {
+                "mois": "abc",
+                "annee": "xyz"
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertEqual(
+            RapportFinancier.objects.count(),
+            0
+        )
+
+    # -------------------------------------------------
+    # TEST 5 : Refuser les paramètres manquants
+    # -------------------------------------------------
+
+    def test_refuser_parametres_manquants(self):
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertEqual(
+            RapportFinancier.objects.count(),
+            0
+        )                
