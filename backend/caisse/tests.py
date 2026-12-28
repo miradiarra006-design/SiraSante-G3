@@ -12,6 +12,7 @@ from caisse.models import (
     SessionCaisse,
     MouvementCaisse,
     Paiement,
+    HistoriqueModification,
 
 
 )
@@ -862,3 +863,460 @@ class ClotureCaisseTests(APITestCase):
                 action="CLOTURE_CAISSE"
             ).exists()
         )
+class US17ModificationTests(APITestCase):
+
+    def setUp(self):
+        self.caissier = creer_utilisateur("Caissier")
+        self.client.force_authenticate(self.caissier)
+
+        self.patient = creer_patient()
+
+        self.session = SessionCaisse.objects.create(
+            dateOuverture=__import__("django").utils.timezone.now(),
+            soldeInitial=50000,
+            totalEntrees=0,
+            totalSorties=0,
+            soldeFinalTheorique=50000,
+            statut=SessionCaisse.Statut.OUVERTE
+        )
+
+        response = self.client.post(
+            "/api/tickets/",
+            {
+                "patient": self.patient.pk,
+                "service": "CONSULTATION"
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 201)
+
+        self.ticket_id = response.data["id"]
+
+    def modifier_ticket(self, service="CPN"):
+        return self.client.patch(
+            f"/api/tickets/{self.ticket_id}/modifier/",
+            {
+                "service": service,
+                "justification": "Correction après vérification du dossier."
+            },
+            format="json"
+        )
+
+    def payer_ticket(self):
+        return self.client.post(
+            f"/api/tickets/{self.ticket_id}/payer/",
+            {
+                "montant": 1000,
+                "mode": "ESPECES"
+            },
+            format="json"
+        )
+
+    # -------------------------------------------------
+    # TEST 1 : Modifier un ticket non payé
+    # -------------------------------------------------
+
+    def test_modifier_ticket_non_paye(self):
+
+        response = self.modifier_ticket("CPN")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(response.data["montant_applique"], 500)
+
+        self.assertEqual(response.data["statut"], "EN_ATTENTE")
+
+        self.assertTrue(
+            HistoriqueModification.objects.filter(
+                ticket_id=self.ticket_id,
+                type_element="TICKET"
+            ).exists()
+        )
+
+    # -------------------------------------------------
+    # TEST 2 : Augmenter le montant d'un ticket payé
+    # -------------------------------------------------
+
+    def test_augmenter_montant_ticket_paye(self):
+
+        paiement = self.payer_ticket()
+
+        self.assertEqual(paiement.status_code, 201)
+
+        Tarif.objects.filter(
+            categorie="CONSULTATION_ADULTE"
+        ).update(montant=2000)
+
+        response = self.modifier_ticket("CONSULTATION")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(response.data["montant_applique"], 2000)
+
+        self.assertEqual(response.data["statut"], "PAYE")
+
+        self.assertEqual(
+            Paiement.objects.filter(
+                ticket_id=self.ticket_id
+            ).count(),
+            2
+        )
+
+        self.session.refresh_from_db()
+
+        self.assertEqual(self.session.totalEntrees, 2000)
+
+    # -------------------------------------------------
+    # TEST 3 : Diminuer le montant et rembourser
+    # -------------------------------------------------
+
+    def test_diminuer_montant_ticket_paye(self):
+
+        paiement = self.payer_ticket()
+
+        self.assertEqual(paiement.status_code, 201)
+
+        response = self.modifier_ticket("CPN")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(response.data["montant_applique"], 500)
+
+        mouvement = MouvementCaisse.objects.filter(
+            session=self.session,
+            type=MouvementCaisse.Type.SORTIE
+        ).first()
+
+        self.assertIsNotNone(mouvement)
+
+        self.assertEqual(mouvement.montant, 500)
+
+        self.session.refresh_from_db()
+
+        self.assertEqual(self.session.totalSorties, 500)
+
+    # -------------------------------------------------
+    # TEST 4 : Refuser un remboursement si le solde
+    # disponible est insuffisant
+    # -------------------------------------------------
+
+    def test_remboursement_refuse_si_solde_insuffisant(self):
+
+        paiement = self.payer_ticket()
+
+        self.assertEqual(paiement.status_code, 201)
+
+        self.session.refresh_from_db()
+
+        # Simuler une caisse dont le solde disponible est nul.
+        self.session.totalSorties = 51000
+        self.session.soldeFinalTheorique = 0
+        self.session.save()
+
+        response = self.modifier_ticket("CPN")
+
+        self.assertEqual(response.status_code, 400)
+
+        ticket = self.client.get(
+            f"/api/tickets/{self.ticket_id}/"
+        )
+
+        self.assertEqual(ticket.data["montant_applique"], 1000)
+
+    # -------------------------------------------------
+    # TEST 5 : Modifier un mouvement manuel
+    # -------------------------------------------------
+
+    def test_modifier_mouvement_manuel(self):
+
+        creation = self.client.post(
+            f"/api/sessions/{self.session.pk}/entree/",
+            {
+                "montant": 1000,
+                "motif": "Ancien motif"
+            },
+            format="json"
+        )
+
+        self.assertEqual(creation.status_code, 201)
+
+        mouvement_id = creation.data["id"]
+
+        response = self.client.patch(
+            f"/api/sessions/{self.session.pk}/modifier-mouvement/{mouvement_id}/",
+            {
+                "montant": 1500,
+                "motif": "Nouveau motif",
+                "justification": "Correction d'une erreur de saisie."
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        mouvement = MouvementCaisse.objects.get(pk=mouvement_id)
+
+        self.assertEqual(mouvement.montant, 1500)
+
+        self.assertEqual(mouvement.motif, "Nouveau motif")
+
+        self.session.refresh_from_db()
+
+        self.assertEqual(self.session.totalEntrees, 1500)
+
+        self.assertTrue(
+            HistoriqueModification.objects.filter(
+                mouvement=mouvement,
+                type_element="MOUVEMENT"
+            ).exists()
+        )
+
+    # -------------------------------------------------
+    # TEST 6 : Refuser la modification d'un mouvement
+    # lié à un paiement
+    # -------------------------------------------------
+
+    def test_modifier_mouvement_lie_a_un_paiement_refuse(self):
+
+        paiement = self.payer_ticket()
+
+        self.assertEqual(paiement.status_code, 201)
+
+        mouvement = MouvementCaisse.objects.get(
+            paiement__ticket_id=self.ticket_id
+        )
+
+        response = self.client.patch(
+            f"/api/sessions/{self.session.pk}/modifier-mouvement/{mouvement.pk}/",
+            {
+                "montant": 1500,
+                "justification": "Correction demandée."
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    # -------------------------------------------------
+    # TEST 7 : Refuser la modification d'un mouvement
+    # d'une session clôturée
+    # -------------------------------------------------
+
+    def test_modifier_mouvement_session_fermee_refuse(self):
+
+        creation = self.client.post(
+            f"/api/sessions/{self.session.pk}/entree/",
+            {
+                "montant": 1000,
+                "motif": "Apport"
+            },
+            format="json"
+        )
+
+        self.assertEqual(creation.status_code, 201)
+
+        mouvement_id = creation.data["id"]
+
+        cloture = self.client.post(
+            f"/api/sessions/{self.session.pk}/cloturer/",
+            {
+                "soldeFinalReel": 51000
+            },
+            format="json"
+        )
+
+        self.assertEqual(cloture.status_code, 200)
+
+        response = self.client.patch(
+            f"/api/sessions/{self.session.pk}/modifier-mouvement/{mouvement_id}/",
+            {
+                "montant": 2000,
+                "justification": "Correction après clôture."
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        mouvement = MouvementCaisse.objects.get(pk=mouvement_id)
+
+        self.assertEqual(mouvement.montant, 1000) 
+
+        # -------------------------------------------------
+    # TEST 8 : Refuser le remboursement Mobile Money
+    # -------------------------------------------------
+
+    @override_settings(SIRASANTE_MOBILE_MONEY_ACTIF=True)
+    def test_remboursement_mobile_money_refuse(self):
+
+        paiement = self.client.post(
+            f"/api/tickets/{self.ticket_id}/payer/",
+            {
+                "montant": 1000,
+                "mode": "MOBILE_MONEY",
+                "reference_transaction": "TEST-MM-001"
+            },
+            format="json"
+        )
+
+        self.assertEqual(paiement.status_code, 201)
+
+        response = self.modifier_ticket("CPN")
+
+        self.assertEqual(response.status_code, 400)
+
+        ticket = self.client.get(
+            f"/api/tickets/{self.ticket_id}/"
+        )
+
+        self.assertEqual(ticket.data["montant_applique"], 1000)
+
+        self.assertEqual(
+            MouvementCaisse.objects.filter(
+                session=self.session,
+                type=MouvementCaisse.Type.SORTIE
+            ).count(),
+            0
+        )
+
+    # -------------------------------------------------
+    # TEST 9 : Refuser une modification sans justification
+    # -------------------------------------------------
+
+    def test_modification_ticket_sans_justification_refuse(self):
+
+        response = self.client.patch(
+            f"/api/tickets/{self.ticket_id}/modifier/",
+            {
+                "service": "CPN",
+                "justification": ""
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        ticket = self.client.get(
+            f"/api/tickets/{self.ticket_id}/"
+        )
+
+        self.assertEqual(ticket.data["montant_applique"], 1000)
+
+        self.assertFalse(
+            HistoriqueModification.objects.filter(
+                ticket_id=self.ticket_id
+            ).exists()
+        )
+
+    # -------------------------------------------------
+    # TEST 10 : Refuser la modification par un agent
+    # d'accueil non autorisé au module caisse
+    # -------------------------------------------------
+
+    def test_modification_ticket_par_agent_accueil_refuse(self):
+
+        agent = creer_utilisateur("Agent d'accueil")
+
+        self.client.force_authenticate(agent)
+
+        response = self.modifier_ticket("CPN")
+
+        self.assertEqual(response.status_code, 403)
+
+        ticket = self.client.get(
+            f"/api/tickets/{self.ticket_id}/"
+        )
+
+        self.assertEqual(ticket.data["montant_applique"], 1000)
+
+        self.client.force_authenticate(self.caissier)
+
+    # -------------------------------------------------
+    # TEST 11 : Calculer le remboursement selon le
+    # montant réellement payé
+    # -------------------------------------------------
+
+    def test_remboursement_selon_montant_reellement_paye(self):
+
+        paiement = self.payer_ticket()
+
+        self.assertEqual(paiement.status_code, 201)
+
+        # Simuler un paiement supplémentaire déjà enregistré.
+        Paiement.objects.create(
+            ticket_id=self.ticket_id,
+            montant=500,
+            mode=Paiement.Mode.ESPECES,
+            recu_par=self.caissier
+        )
+
+        self.session.refresh_from_db()
+
+        self.session.totalEntrees += 500
+        self.session.soldeFinalTheorique += 500
+        self.session.save()
+
+        response = self.modifier_ticket("CPN")
+
+        self.assertEqual(response.status_code, 200)
+
+        # Total payé : 1 500 FCFA.
+        # Nouveau tarif : 500 FCFA.
+        # Remboursement attendu : 1 000 FCFA.
+        mouvement = MouvementCaisse.objects.filter(
+            session=self.session,
+            type=MouvementCaisse.Type.SORTIE
+        ).first()
+
+        self.assertIsNotNone(mouvement)
+        self.assertEqual(mouvement.montant, 1000)
+
+        self.session.refresh_from_db()
+
+        self.assertEqual(self.session.totalSorties, 1000)
+
+    # -------------------------------------------------
+    # TEST 12 : Refuser une modification d'entrée qui
+    # rendrait le solde de caisse négatif
+    # -------------------------------------------------
+
+    def test_reduction_entree_ne_peut_pas_rendre_solde_negatif(self):
+
+        creation = self.client.post(
+            f"/api/sessions/{self.session.pk}/entree/",
+            {
+                "montant": 1000,
+                "motif": "Apport initial"
+            },
+            format="json"
+        )
+
+        self.assertEqual(creation.status_code, 201)
+
+        mouvement_id = creation.data["id"]
+
+        # Simuler un solde disponible de 500 FCFA.
+        self.session.refresh_from_db()
+        self.session.totalSorties = 50500
+        self.session.soldeFinalTheorique = 500
+        self.session.save()
+
+        response = self.client.patch(
+            f"/api/sessions/{self.session.pk}/modifier-mouvement/{mouvement_id}/",
+            {
+                "montant": 200,
+                "justification": "Correction de l'entrée."
+            },
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        mouvement = MouvementCaisse.objects.get(pk=mouvement_id)
+
+        self.assertEqual(mouvement.montant, 1000)   
+
+# =====================================================
+# US18 : TESTS DU RAPPORT FINANCIER MENSUEL PDF
+# =====================================================

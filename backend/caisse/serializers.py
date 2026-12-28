@@ -7,9 +7,7 @@ from .models import (
     Ticket,
     SessionCaisse,
     MouvementCaisse,
-
-
-
+    HistoriqueModification,
 )
 
 from .tarifs import age_en_annees, categorie_pour
@@ -312,4 +310,43 @@ class ClotureCaisseSerializer(serializers.Serializer):
         max_length=255,
         required=False,
         allow_blank=True
+    )
+class TicketModificationSerializer(serializers.Serializer):
+    """US17 : validation de la modification d'un ticket."""
+
+    service = serializers.ChoiceField(
+        choices=[
+            "CONSULTATION",
+            "CPN",
+            "VACCINATION"
+        ],
+        required=False
+    )
+
+    justification = serializers.CharField(
+        max_length=500,
+        allow_blank=False,
+        trim_whitespace=True
+    )
+
+
+class MouvementModificationSerializer(serializers.Serializer):
+    """US17 : validation de la modification d'une opération."""
+
+    montant = serializers.IntegerField(
+        min_value=1,
+        required=False
+    )
+
+    motif = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=False,
+        trim_whitespace=True
+    )
+
+    justification = serializers.CharField(
+        max_length=500,
+        allow_blank=False,
+        trim_whitespace=True
     )

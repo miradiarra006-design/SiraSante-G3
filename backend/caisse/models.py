@@ -229,3 +229,56 @@ class MouvementCaisse(models.Model):
             f"{self.get_type_display()} de {self.montant} FCFA "
             f"({self.session_id})"
         )
+class HistoriqueModification(models.Model):
+    """US17 : conserve la trace des modifications de tickets et de mouvements."""
+
+    class TypeElement(models.TextChoices):
+        TICKET = "TICKET", "Ticket"
+        MOUVEMENT = "MOUVEMENT", "Mouvement de caisse"
+
+    type_element = models.CharField(
+        max_length=15,
+        choices=TypeElement.choices
+    )
+
+    ticket = models.ForeignKey(
+        Ticket,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="historique_modifications"
+    )
+
+    mouvement = models.ForeignKey(
+        MouvementCaisse,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="historique_modifications"
+    )
+
+    anciennes_valeurs = models.JSONField()
+
+    nouvelles_valeurs = models.JSONField()
+
+    justification = models.TextField()
+
+    effectuePar = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="modifications_caisse"
+    )
+
+    dateModification = models.DateTimeField(
+        default=timezone.now
+    )
+
+    class Meta:
+        ordering = ["-dateModification"]
+
+    def __str__(self):
+        return (
+            f"Modification {self.type_element} "
+            f"du {self.dateModification:%d/%m/%Y %H:%M}"
+        )
