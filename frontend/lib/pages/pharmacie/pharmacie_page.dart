@@ -6,6 +6,7 @@ import 'fournisseurs_page.dart';
 import 'commandes_page.dart';
 import 'receptions_page.dart';
 import 'stock_page.dart';
+import 'prelevement_page.dart';
 
 class PharmaciePage extends StatelessWidget {
   final UtilisateurService service;
@@ -20,7 +21,7 @@ class PharmaciePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
@@ -53,6 +54,10 @@ class PharmaciePage extends StatelessWidget {
                 icon: Icon(Icons.warehouse),
                 text: 'Stock',
               ),
+              Tab(
+                icon: Icon(Icons.medical_services),
+                text: 'Délivrance',
+              ),
             ],
           ),
         ),
@@ -63,6 +68,7 @@ class PharmaciePage extends StatelessWidget {
             CommandesPage(service: service),
             ReceptionsPage(service: service),
             StockPage(service: service),
+            PrelevementPage(service: service),
           ],
         ),
       ),

@@ -3,6 +3,18 @@ import 'package:flutter/material.dart';
 import '../../services/pharmacie_service.dart';
 import '../../services/utilisateur_service.dart';
 
+class _LotSaisie {
+  final numeroController = TextEditingController();
+  final quantiteController = TextEditingController();
+
+  DateTime? datePeremption;
+
+  void dispose() {
+    numeroController.dispose();
+    quantiteController.dispose();
+  }
+}
+
 class ReceptionsPage extends StatefulWidget {
   final UtilisateurService service;
 
@@ -68,7 +80,11 @@ class _ReceptionsPageState extends State<ReceptionsPage> {
       final lignes = reception['lignes'] as List<dynamic>? ?? [];
 
       for (final ligne in lignes) {
-        if (ligne['ligne_commande'] == ligneId) {
+        final id = int.tryParse(
+          ligne['ligne_commande'].toString(),
+        );
+
+        if (id == ligneId) {
           total += int.tryParse(
                 ligne['quantite_recue'].toString(),
               ) ??
@@ -80,206 +96,474 @@ class _ReceptionsPageState extends State<ReceptionsPage> {
     return total;
   }
 
+  String formaterDate(DateTime date) {
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.year}';
+  }
+
+  String datePourApi(DateTime date) {
+    return '${date.year}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> choisirDate(
+    BuildContext context,
+    _LotSaisie lot,
+    StateSetter actualiser,
+  ) async {
+    final maintenant = DateTime.now();
+
+    final aujourdHui = DateTime(
+      maintenant.year,
+      maintenant.month,
+      maintenant.day,
+    );
+
+    final date = await showDatePicker(
+      context: context,
+      initialDate: lot.datePeremption ?? aujourdHui,
+      firstDate: aujourdHui,
+      lastDate: DateTime(2100),
+      helpText: 'Date de péremption',
+      cancelText: 'Annuler',
+      confirmText: 'Choisir',
+    );
+
+    if (date != null) {
+      actualiser(() {
+        lot.datePeremption = date;
+      });
+    }
+  }
+
+  String? validerLots(
+    Map<int, List<_LotSaisie>> lotsParLigne,
+    Map<int, int> restes,
+  ) {
+    bool auMoinsUnLot = false;
+
+    for (final entree in lotsParLigne.entries) {
+      final ligneId = entree.key;
+      final lots = entree.value;
+
+      int total = 0;
+      final numeros = <String>{};
+
+      for (final lot in lots) {
+        final numero = lot.numeroController.text.trim();
+        final quantiteTexte = lot.quantiteController.text.trim();
+
+        final ligneCommencee =
+            numero.isNotEmpty ||
+            quantiteTexte.isNotEmpty ||
+            lot.datePeremption != null;
+
+        if (!ligneCommencee) {
+          continue;
+        }
+
+        auMoinsUnLot = true;
+
+        if (numero.isEmpty) {
+          return 'Saisissez le numéro de chaque lot.';
+        }
+
+        if (lot.datePeremption == null) {
+          return 'Choisissez la date de péremption de chaque lot.';
+        }
+
+        final quantite = int.tryParse(quantiteTexte);
+
+        if (quantite == null || quantite <= 0) {
+          return 'Chaque quantité doit être un entier supérieur à zéro.';
+        }
+
+        if (!numeros.add(numero)) {
+          return 'Un même numéro de lot ne peut apparaître deux fois sur une ligne.';
+        }
+
+        total += quantite;
+      }
+
+      if (total > 0 && total > (restes[ligneId] ?? 0)) {
+        return 'La quantité totale des lots dépasse la quantité restante à recevoir.';
+      }
+    }
+
+    if (!auMoinsUnLot) {
+      return 'Saisissez au moins un lot à réceptionner.';
+    }
+
+    return null;
+  }
+
   Future<void> enregistrerReception(dynamic commande) async {
     final lignesCommande =
         commande['lignes'] as List<dynamic>? ?? [];
 
-    final formulaire = GlobalKey<FormState>();
     final observationController = TextEditingController();
 
-    final quantites = <int, TextEditingController>{};
+    final lotsParLigne = <int, List<_LotSaisie>>{};
+    final restes = <int, int>{};
 
     for (final ligne in lignesCommande) {
-      final id = ligne['id'] as int;
-      quantites[id] = TextEditingController();
+      final id = int.parse(ligne['id'].toString());
+
+      final commandee =
+          int.tryParse(ligne['quantite'].toString()) ?? 0;
+
+      final dejaRecue = quantiteDejaRecue(id);
+
+      restes[id] = commandee - dejaRecue;
+      lotsParLigne[id] = [];
     }
 
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Réception ${commande['numero']}'),
-        content: SizedBox(
-          width: 550,
-          child: SingleChildScrollView(
-            child: Form(
-              key: formulaire,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ...lignesCommande.map((ligne) {
-                    final id = ligne['id'] as int;
-                    final commandee =
-                        int.tryParse(ligne['quantite'].toString()) ?? 0;
+    try {
+      final confirme = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (ctx, actualiser) {
+              return AlertDialog(
+                title: Text('Réception ${commande['numero']}'),
+                content: SizedBox(
+                  width: 600,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ...lignesCommande.map((ligne) {
+                          final id = int.parse(
+                            ligne['id'].toString(),
+                          );
 
-                    final dejaRecue = quantiteDejaRecue(id);
-                    final reste = commandee - dejaRecue;
+                          final commandee =
+                              int.tryParse(
+                                ligne['quantite'].toString(),
+                              ) ??
+                              0;
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ligne['medicament_nom'] ?? 'Médicament',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                          final dejaRecue =
+                              quantiteDejaRecue(id);
+
+                          final reste = restes[id] ?? 0;
+
+                          final lots = lotsParLigne[id]!;
+
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ligne['medicament_nom'] ??
+                                        'Médicament',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 8),
+
+                                  Text(
+                                    'Quantité commandée : $commandee',
+                                  ),
+
+                                  Text(
+                                    'Quantité déjà reçue : $dejaRecue',
+                                  ),
+
+                                  Text(
+                                    'Reste à recevoir : $reste',
+                                    style: const TextStyle(
+                                      color: bleu,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+
+                                  const Divider(height: 24),
+
+                                  if (reste > 0) ...[
+                                    const Text(
+                                      'Lots reçus',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 10),
+
+                                    ...List.generate(lots.length, (index) {
+                                      final lot = lots[index];
+
+                                      return Container(
+                                        margin: const EdgeInsets.only(
+                                          bottom: 12,
+                                        ),
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF4F6FA),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  'Lot ${index + 1}',
+                                                  style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.bold,
+                                                  ),
+                                                ),
+                                                const Spacer(),
+                                                IconButton(
+                                                  tooltip: 'Supprimer ce lot',
+                                                  onPressed: () {
+                                                    actualiser(() {
+                                                      lots.removeAt(index);
+                                                    });
+
+                                                    lot.dispose();
+                                                  },
+                                                  icon: const Icon(
+                                                    Icons.delete_outline,
+                                                    color: Colors.red,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+
+                                            TextField(
+                                              controller:
+                                                  lot.numeroController,
+                                              decoration:
+                                                  const InputDecoration(
+                                                labelText: 'Numéro de lot',
+                                                border:
+                                                    OutlineInputBorder(),
+                                                prefixIcon: Icon(
+                                                  Icons.qr_code,
+                                                ),
+                                              ),
+                                            ),
+
+                                            const SizedBox(height: 10),
+
+                                            InkWell(
+                                              onTap: () => choisirDate(
+                                                ctx,
+                                                lot,
+                                                actualiser,
+                                              ),
+                                              child: InputDecorator(
+                                                decoration:
+                                                    const InputDecoration(
+                                                  labelText:
+                                                      'Date de péremption',
+                                                  border:
+                                                      OutlineInputBorder(),
+                                                  prefixIcon: Icon(
+                                                    Icons.calendar_month,
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  lot.datePeremption == null
+                                                      ? 'Choisir une date'
+                                                      : formaterDate(
+                                                          lot.datePeremption!,
+                                                        ),
+                                                ),
+                                              ),
+                                            ),
+
+                                            const SizedBox(height: 10),
+
+                                            TextField(
+                                              controller:
+                                                  lot.quantiteController,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              decoration:
+                                                  const InputDecoration(
+                                                labelText:
+                                                    'Quantité reçue',
+                                                border:
+                                                    OutlineInputBorder(),
+                                                prefixIcon: Icon(
+                                                  Icons.inventory,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }),
+
+                                    OutlinedButton.icon(
+                                      onPressed: () {
+                                        actualiser(() {
+                                          lots.add(_LotSaisie());
+                                        });
+                                      },
+                                      icon: const Icon(Icons.add),
+                                      label: const Text('Ajouter un lot'),
+                                    ),
+                                  ] else
+                                    const Text(
+                                      'Cette ligne est entièrement réceptionnée.',
+                                      style: TextStyle(
+                                        color: Colors.green,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text('Quantité commandée : $commandee'),
-                            Text('Quantité déjà reçue : $dejaRecue'),
-                            Text(
-                              'Reste à recevoir : $reste',
-                              style: const TextStyle(
-                                color: bleu,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            if (reste > 0)
-                              TextFormField(
-                                controller: quantites[id],
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Quantité reçue maintenant',
-                                  border: OutlineInputBorder(),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return null;
-                                  }
+                          );
+                        }),
 
-                                  final q = int.tryParse(value);
+                        const SizedBox(height: 8),
 
-                                  if (q == null || q <= 0) {
-                                    return 'Quantité invalide';
-                                  }
-
-                                  if (q > reste) {
-                                    return 'Maximum autorisé : $reste';
-                                  }
-
-                                  return null;
-                                },
-                              )
-                            else
-                              const Text(
-                                'Cette ligne est entièrement réceptionnée.',
-                                style: TextStyle(color: Colors.green),
-                              ),
-                          ],
+                        TextField(
+                          controller: observationController,
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            labelText: 'Observation (facultatif)',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
-                      ),
-                    );
-                  }),
-                  TextFormField(
-                    controller: observationController,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Observation (facultatif)',
-                      border: OutlineInputBorder(),
+                      ],
                     ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(ctx, false);
+                    },
+                    child: const Text('Annuler'),
+                  ),
+
+                  FilledButton(
+                    onPressed: () {
+                      final message = validerLots(
+                        lotsParLigne,
+                        restes,
+                      );
+
+                      if (message != null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(message),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                        return;
+                      }
+
+                      Navigator.pop(ctx, true);
+                    },
+                    child: const Text('Enregistrer'),
                   ),
                 ],
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!formulaire.currentState!.validate()) return;
-
-              final auMoinsUneQuantite = quantites.values.any(
-                (controller) =>
-                    (int.tryParse(controller.text) ?? 0) > 0,
               );
-
-              if (!auMoinsUneQuantite) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Saisissez au moins une quantité reçue.',
-                    ),
-                  ),
-                );
-                return;
-              }
-
-              Navigator.pop(ctx, true);
             },
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
+          );
+        },
+      );
 
-    if (confirme == true) {
-      try {
-        final lignesRecues = <Map<String, dynamic>>[];
+      if (confirme != true) return;
 
-        for (final ligne in lignesCommande) {
-          final id = ligne['id'] as int;
+      final lignesRecues = <Map<String, dynamic>>[];
+
+      for (final ligne in lignesCommande) {
+        final id = int.parse(ligne['id'].toString());
+
+        final lots = lotsParLigne[id]!;
+
+        final lotsRecus = <Map<String, dynamic>>[];
+
+        for (final lot in lots) {
+          final numero = lot.numeroController.text.trim();
           final quantite =
-              int.tryParse(quantites[id]!.text) ?? 0;
+              int.tryParse(lot.quantiteController.text.trim()) ?? 0;
 
-          if (quantite > 0) {
-            lignesRecues.add({
-              'ligne_commande': id,
-              'quantite_recue': quantite,
-            });
+          if (numero.isEmpty ||
+              quantite <= 0 ||
+              lot.datePeremption == null) {
+            continue;
           }
+
+          lotsRecus.add({
+            'numero_lot': numero,
+            'date_peremption': datePourApi(
+              lot.datePeremption!,
+            ),
+            'quantite_recue': quantite,
+          });
         }
 
-        await api.enregistrerReception({
-          'commande': commande['id'],
-          'observation': observationController.text.trim(),
-          'lignes': lignesRecues,
-        });
-
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Réception enregistrée avec succès.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        await charger();
-      } catch (e) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
+        if (lotsRecus.isNotEmpty) {
+          lignesRecues.add({
+            'ligne_commande': id,
+            'lots': lotsRecus,
+          });
+        }
       }
-    }
 
-    for (final controller in quantites.values) {
-      controller.dispose();
-    }
+      await api.enregistrerReception({
+        'commande': commande['id'],
+        'observation': observationController.text.trim(),
+        'lignes': lignesRecues,
+      });
 
-    observationController.dispose();
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Réception enregistrée avec succès.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      await charger();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      for (final lots in lotsParLigne.values) {
+        for (final lot in lots) {
+          lot.dispose();
+        }
+      }
+
+      observationController.dispose();
+    }
   }
 
-  String formaterDate(String? valeur) {
+  String formaterDateCommande(String? valeur) {
     if (valeur == null || valeur.isEmpty) return '';
 
     final date = DateTime.tryParse(valeur);
 
     if (date == null) return valeur;
 
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
+    return formaterDate(date);
   }
 
   @override
@@ -352,7 +636,7 @@ class _ReceptionsPageState extends State<ReceptionsPage> {
                               ),
                               subtitle: Text(
                                 'Fournisseur : ${commande['fournisseur_nom'] ?? ''}\n'
-                                'Date : ${formaterDate(commande['date_commande']?.toString())}\n'
+                                'Date : ${formaterDateCommande(commande['date_commande']?.toString())}\n'
                                 'Statut : ${commande['statut'] ?? ''}',
                               ),
                               children: [
@@ -365,7 +649,9 @@ class _ReceptionsPageState extends State<ReceptionsPage> {
                                       0;
 
                                   final dejaRecue =
-                                      quantiteDejaRecue(ligne['id'] as int);
+                                      quantiteDejaRecue(
+                                    int.parse(ligne['id'].toString()),
+                                  );
 
                                   return ListTile(
                                     title: Text(
@@ -379,6 +665,7 @@ class _ReceptionsPageState extends State<ReceptionsPage> {
                                     ),
                                   );
                                 }),
+
                                 Padding(
                                   padding: const EdgeInsets.all(12),
                                   child: SizedBox(

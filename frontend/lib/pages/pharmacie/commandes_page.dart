@@ -33,6 +33,7 @@ class _CommandesPageState extends State<CommandesPage> {
     charger();
   }
 
+  // CHARGER LES DONNÉES
   Future<void> charger() async {
     setState(() {
       chargement = true;
@@ -64,6 +65,7 @@ class _CommandesPageState extends State<CommandesPage> {
     }
   }
 
+  // CRÉER UNE NOUVELLE COMMANDE
   Future<void> ajouterCommande() async {
     if (fournisseurs.isEmpty || medicaments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -125,7 +127,9 @@ class _CommandesPageState extends State<CommandesPage> {
                       validator: (v) =>
                           v == null ? 'Sélectionnez un fournisseur' : null,
                     ),
+
                     const SizedBox(height: 16),
+
                     OutlinedButton.icon(
                       onPressed: () async {
                         final date = await showDatePicker(
@@ -146,7 +150,9 @@ class _CommandesPageState extends State<CommandesPage> {
                         '${dateCommande.year}',
                       ),
                     ),
+
                     const Divider(height: 30),
+
                     const Text(
                       'Médicaments commandés',
                       style: TextStyle(
@@ -154,7 +160,9 @@ class _CommandesPageState extends State<CommandesPage> {
                         fontSize: 16,
                       ),
                     ),
+
                     const SizedBox(height: 10),
+
                     ...List.generate(lignes.length, (index) {
                       final ligne = lignes[index];
 
@@ -178,15 +186,17 @@ class _CommandesPageState extends State<CommandesPage> {
                                   );
                                 }).toList(),
                                 onChanged: (v) {
-                                  actualiser(
-                                    () => ligne['medicament'] = v,
-                                  );
+                                  actualiser(() {
+                                    ligne['medicament'] = v;
+                                  });
                                 },
                                 validator: (v) => v == null
                                     ? 'Sélectionnez un médicament'
                                     : null,
                               ),
+
                               const SizedBox(height: 10),
+
                               TextFormField(
                                 controller: ligne['quantite'],
                                 keyboardType: TextInputType.number,
@@ -196,13 +206,17 @@ class _CommandesPageState extends State<CommandesPage> {
                                 ),
                                 validator: (v) {
                                   final q = int.tryParse(v ?? '');
+
                                   if (q == null || q <= 0) {
                                     return 'Quantité invalide';
                                   }
+
                                   return null;
                                 },
                               ),
+
                               const SizedBox(height: 10),
+
                               TextFormField(
                                 controller: ligne['prix'],
                                 keyboardType: TextInputType.number,
@@ -212,19 +226,31 @@ class _CommandesPageState extends State<CommandesPage> {
                                 ),
                                 validator: (v) {
                                   final prix = int.tryParse(v ?? '');
+
                                   if (prix == null || prix < 0) {
                                     return 'Prix invalide';
                                   }
+
                                   return null;
                                 },
                               ),
+
                               if (lignes.length > 1)
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton.icon(
                                     onPressed: () {
                                       actualiser(() {
-                                        lignes.removeAt(index);
+                                        final ligneSupprimee =
+                                            lignes.removeAt(index);
+
+                                        (ligneSupprimee['quantite']
+                                                as TextEditingController)
+                                            .dispose();
+
+                                        (ligneSupprimee['prix']
+                                                as TextEditingController)
+                                            .dispose();
                                       });
                                     },
                                     icon: const Icon(
@@ -239,6 +265,7 @@ class _CommandesPageState extends State<CommandesPage> {
                         ),
                       );
                     }),
+
                     OutlinedButton.icon(
                       onPressed: () {
                         actualiser(ajouterLigne);
@@ -274,12 +301,18 @@ class _CommandesPageState extends State<CommandesPage> {
         final donnees = {
           'fournisseur': fournisseurId,
           'date_commande':
-              '${dateCommande.year}-${dateCommande.month.toString().padLeft(2, '0')}-${dateCommande.day.toString().padLeft(2, '0')}',
+              '${dateCommande.year}-'
+              '${dateCommande.month.toString().padLeft(2, '0')}-'
+              '${dateCommande.day.toString().padLeft(2, '0')}',
           'lignes': lignes.map((ligne) {
             return {
               'medicament': ligne['medicament'],
-              'quantite': int.parse(ligne['quantite'].text),
-              'prix_unitaire': int.parse(ligne['prix'].text),
+              'quantite': int.parse(
+                (ligne['quantite'] as TextEditingController).text,
+              ),
+              'prix_unitaire': int.parse(
+                (ligne['prix'] as TextEditingController).text,
+              ),
             };
           }).toList(),
         };
@@ -291,6 +324,7 @@ class _CommandesPageState extends State<CommandesPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Commande enregistrée avec succès.'),
+            backgroundColor: Colors.green,
           ),
         );
 
@@ -299,20 +333,90 @@ class _CommandesPageState extends State<CommandesPage> {
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
 
+    // Libérer les contrôleurs
     for (final ligne in lignes) {
       (ligne['quantite'] as TextEditingController).dispose();
       (ligne['prix'] as TextEditingController).dispose();
     }
   }
 
+  // VALIDER ET ENVOYER UNE COMMANDE
+  Future<void> validerCommande(Map<String, dynamic> commande) async {
+    final commandeId = int.tryParse('${commande['id']}');
+
+    if (commandeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Identifiant de commande invalide.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final numero = commande['numero']?.toString() ?? '';
+
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Valider la commande'),
+        content: Text(
+          'Voulez-vous valider et envoyer la commande $numero au fournisseur ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Valider et envoyer'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirme != true) return;
+
+    try {
+      await api.validerCommande(commandeId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Commande validée et envoyée avec succès.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      await charger();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // FORMATER UNE DATE
   String formaterDate(String? valeur) {
     if (valeur == null || valeur.isEmpty) return '';
+
     final date = DateTime.tryParse(valeur);
+
     if (date == null) return valeur;
 
     return '${date.day.toString().padLeft(2, '0')}/'
@@ -320,10 +424,12 @@ class _CommandesPageState extends State<CommandesPage> {
         '${date.year}';
   }
 
+  // INTERFACE
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
+
       appBar: AppBar(
         title: const Text('Commandes de médicaments'),
         backgroundColor: bleu,
@@ -336,6 +442,7 @@ class _CommandesPageState extends State<CommandesPage> {
           ),
         ],
       ),
+
       floatingActionButton: FloatingActionButton.extended(
         onPressed: ajouterCommande,
         backgroundColor: bleu,
@@ -343,8 +450,11 @@ class _CommandesPageState extends State<CommandesPage> {
         icon: const Icon(Icons.add),
         label: const Text('Nouvelle commande'),
       ),
+
       body: chargement
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
           : erreur != null
               ? Center(
                   child: Padding(
@@ -385,6 +495,7 @@ class _CommandesPageState extends State<CommandesPage> {
                         itemCount: commandes.length,
                         itemBuilder: (context, index) {
                           final commande = commandes[index];
+
                           final lignes =
                               commande['lignes'] as List<dynamic>? ?? [];
 
@@ -398,30 +509,63 @@ class _CommandesPageState extends State<CommandesPage> {
                                   color: bleu,
                                 ),
                               ),
+
                               title: Text(
                                 commande['numero']?.toString() ?? 'Commande',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
+
                               subtitle: Text(
                                 'Fournisseur : ${commande['fournisseur_nom'] ?? ''}\n'
                                 'Date : ${formaterDate(commande['date_commande']?.toString())}\n'
                                 'Statut : ${commande['statut'] ?? ''}',
                               ),
-                              children: lignes.map((ligne) {
-                                return ListTile(
-                                  dense: true,
-                                  title: Text(
-                                    ligne['medicament_nom']?.toString() ??
-                                        'Médicament',
+
+                              children: [
+                                ...lignes.map((ligne) {
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text(
+                                      ligne['medicament_nom']?.toString() ??
+                                          'Médicament',
+                                    ),
+                                    subtitle: Text(
+                                      'Quantité : ${ligne['quantite']} | '
+                                      'Prix unitaire : ${ligne['prix_unitaire']} FCFA',
+                                    ),
+                                  );
+                                }),
+
+                                if (commande['statut'] == 'BROUILLON')
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: SizedBox(
+                                      width: double.infinity,
+                                      child: FilledButton.icon(
+                                        onPressed: () {
+                                          validerCommande(
+                                            Map<String, dynamic>.from(
+                                              commande,
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.send),
+                                        label: const Text(
+                                          'Valider et envoyer',
+                                        ),
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: bleu,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                  subtitle: Text(
-                                    'Quantité : ${ligne['quantite']} | '
-                                    'Prix unitaire : ${ligne['prix_unitaire']} FCFA',
-                                  ),
-                                );
-                              }).toList(),
+                              ],
                             ),
                           );
                         },
