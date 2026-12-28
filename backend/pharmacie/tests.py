@@ -62,6 +62,39 @@ class PharmacieTests(APITestCase):
 
         return commande, ligne
 
+    def valider_commande(self, commande):
+        reponse = self.client.post(
+            f"/api/pharmacie/commandes/{commande.pk}/valider/"
+        )
+
+        self.assertEqual(
+            reponse.status_code,
+            200,
+            reponse.data,
+        )
+
+    # ==========================================
+    # OUTIL DE CRÉATION D'UN LOT DE RÉCEPTION
+    # ==========================================
+
+    def creer_lot_reception(
+        self,
+        ligne,
+        numero_lot,
+        quantite,
+        date_peremption="2027-12-31",
+    ):
+        return {
+            "ligne_commande": ligne.pk,
+            "lots": [
+                {
+                    "numero_lot": numero_lot,
+                    "date_peremption": date_peremption,
+                    "quantite_recue": quantite,
+                }
+            ],
+        }
+
     # ==========================================
     # TESTS US08 : MÉDICAMENTS
     # ==========================================
@@ -196,6 +229,7 @@ class PharmacieTests(APITestCase):
 
     def test_enregistrer_reception_partielle(self):
         commande, ligne = self.creer_commande_avec_ligne(100)
+        self.valider_commande(commande)
 
         reponse = self.client.post(
             "/api/pharmacie/receptions/",
@@ -203,16 +237,17 @@ class PharmacieTests(APITestCase):
                 "commande": commande.pk,
                 "observation": "Première livraison",
                 "lignes": [
-                    {
-                        "ligne_commande": ligne.pk,
-                        "quantite_recue": 40,
-                    }
+                    self.creer_lot_reception(
+                        ligne,
+                        "LOT001",
+                        40,
+                    )
                 ],
             },
             format="json",
         )
 
-        self.assertEqual(reponse.status_code, 201)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
 
         commande.refresh_from_db()
 
@@ -231,38 +266,49 @@ class PharmacieTests(APITestCase):
 
     def test_enregistrer_reception_totale(self):
         commande, ligne = self.creer_commande_avec_ligne(100)
+        self.valider_commande(commande)
 
         premiere_reception = self.client.post(
             "/api/pharmacie/receptions/",
             {
                 "commande": commande.pk,
                 "lignes": [
-                    {
-                        "ligne_commande": ligne.pk,
-                        "quantite_recue": 40,
-                    }
+                    self.creer_lot_reception(
+                        ligne,
+                        "LOT002",
+                        40,
+                    )
                 ],
             },
             format="json",
         )
 
-        self.assertEqual(premiere_reception.status_code, 201)
+        self.assertEqual(
+            premiere_reception.status_code,
+            201,
+            premiere_reception.data,
+        )
 
         deuxieme_reception = self.client.post(
             "/api/pharmacie/receptions/",
             {
                 "commande": commande.pk,
                 "lignes": [
-                    {
-                        "ligne_commande": ligne.pk,
-                        "quantite_recue": 60,
-                    }
+                    self.creer_lot_reception(
+                        ligne,
+                        "LOT003",
+                        60,
+                    )
                 ],
             },
             format="json",
         )
 
-        self.assertEqual(deuxieme_reception.status_code, 201)
+        self.assertEqual(
+            deuxieme_reception.status_code,
+            201,
+            deuxieme_reception.data,
+        )
 
         commande.refresh_from_db()
 
@@ -279,16 +325,18 @@ class PharmacieTests(APITestCase):
 
     def test_refuser_quantite_superieure_au_reste(self):
         commande, ligne = self.creer_commande_avec_ligne(100)
+        self.valider_commande(commande)
 
         reponse = self.client.post(
             "/api/pharmacie/receptions/",
             {
                 "commande": commande.pk,
                 "lignes": [
-                    {
-                        "ligne_commande": ligne.pk,
-                        "quantite_recue": 150,
-                    }
+                    self.creer_lot_reception(
+                        ligne,
+                        "LOT004",
+                        150,
+                    )
                 ],
             },
             format="json",
@@ -301,6 +349,10 @@ class PharmacieTests(APITestCase):
                 medicament=self.medicament
             ).exists()
         )
+
+    # ==========================================
+    # TESTS US09 : CONSULTATION DU STOCK
+    # ==========================================
 
     def test_consulter_stock(self):
         StockMedicament.objects.create(

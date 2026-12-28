@@ -188,3 +188,74 @@ class LigneReception(models.Model):
             f"{self.ligne_commande.medicament.nom} "
             f"- {self.quantite_recue}"
         )
+
+class LotMedicament(models.Model):
+    """Lot d'un médicament avec suivi de péremption et de quantité."""
+
+    medicament = models.ForeignKey(
+        Medicament,
+        on_delete=models.PROTECT,
+        related_name="lots",
+    )
+    numero_lot = models.CharField(max_length=100)
+    date_peremption = models.DateField()
+    quantite_initiale = models.PositiveIntegerField(default=0)
+    quantite_restante = models.PositiveIntegerField(default=0)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["medicament", "numero_lot"],
+                name="unique_numero_lot_par_medicament",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite_initiale__gte=0),
+                name="lot_quantite_initiale_positive_ou_nulle",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite_restante__gte=0),
+                name="lot_quantite_restante_positive_ou_nulle",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    quantite_restante__lte=models.F("quantite_initiale")
+                ),
+                name="lot_quantite_restante_inferieure_initiale",
+            ),
+        ]
+        ordering = ["date_peremption", "id"]
+
+    def __str__(self):
+        return f"{self.medicament.nom} - {self.numero_lot}"
+
+
+class LigneLotReception(models.Model):
+    """Quantité d'un lot apportée par une réception."""
+
+    ligne_reception = models.ForeignKey(
+        LigneReception,
+        on_delete=models.PROTECT,
+        related_name="lots",
+    )
+    lot = models.ForeignKey(
+        LotMedicament,
+        on_delete=models.PROTECT,
+        related_name="historique_receptions",
+    )
+    quantite_recue = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ligne_reception", "lot"],
+                name="unique_lot_par_ligne_reception",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite_recue__gt=0),
+                name="quantite_lot_recue_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.lot} - {self.quantite_recue}"

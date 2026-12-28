@@ -7,6 +7,7 @@ from .views import (
     DetailFournisseurView,
     ListeCreerCommandeView,
     DetailCommandeView,
+    ValiderCommandeView,
     ListeCreerReceptionView,
     ListeStockMedicamentView,
 )
@@ -46,6 +47,11 @@ urlpatterns = [
         "pharmacie/commandes/<int:pk>/",
         DetailCommandeView.as_view(),
         name="detail-commande",
+    ),
+    path(
+        "pharmacie/commandes/<int:pk>/valider/",
+        ValiderCommandeView.as_view(),
+        name="valider-commande",
     ),
 
     # Réceptions - US09

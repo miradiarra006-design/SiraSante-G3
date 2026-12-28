@@ -1,10 +1,24 @@
-from rest_framework import generics, serializers
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+
+from rest_framework import generics, serializers, status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+from audit.models import JournalAudit
 
 from utilisateurs.permissions import permission_module
 from utilisateurs.roles import MODULE_PHARMACIE
 
-from .models import Medicament, Fournisseur, Commande, ReceptionCommande, StockMedicament
+from .models import (
+    Medicament,
+    Fournisseur,
+    Commande,
+    ReceptionCommande,
+    StockMedicament,
+)
+
 from .serializers import (
     MedicamentSerializer,
     FournisseurSerializer,
@@ -108,6 +122,60 @@ class DetailCommandeView(generics.RetrieveAPIView):
 
     serializer_class = CommandeSerializer
     permission_classes = PHARMACIE_PERMISSIONS
+class ValiderCommandeView(APIView):
+    """Valider une commande brouillon et l'envoyer au fournisseur."""
+
+    permission_classes = PHARMACIE_PERMISSIONS
+
+    @transaction.atomic
+    def post(self, request, pk):
+        commande = get_object_or_404(
+            Commande.objects.select_for_update(),
+            pk=pk,
+        )
+
+        if commande.statut != Commande.Statut.BROUILLON:
+            return Response(
+                {
+                    "detail": (
+                        "Seules les commandes brouillon "
+                        "peuvent être validées."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not commande.lignes.exists():
+            return Response(
+                {
+                    "detail": (
+                        "Impossible de valider une commande "
+                        "sans médicament."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        commande.statut = Commande.Statut.ENVOYEE
+        commande.save(update_fields=["statut"])
+
+        JournalAudit.objects.create(
+            utilisateur=request.user,
+            action="VALIDATION_COMMANDE",
+            description=(
+                f"La commande {commande.numero} "
+                "a été validée et envoyée au fournisseur."
+            ),
+            adresse_ip=request.META.get("REMOTE_ADDR"),
+        )
+
+        return Response(
+            {
+                "message": "Commande validée et envoyée avec succès.",
+                "commande": CommandeSerializer(commande).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 # ==========================================
 # RECEPTION DES COMMANDES
