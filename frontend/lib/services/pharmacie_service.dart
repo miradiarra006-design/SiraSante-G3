@@ -264,4 +264,54 @@ class PharmacieService {
       response,
     );
   }
+  // ==========================================
+  // PRÉLÈVEMENT FEFO - US10
+  // ==========================================
+
+  Future<Map<String, dynamic>> preleverFEFO({
+    required int medicamentId,
+    required int quantite,
+  }) async {
+    final response = await _post(
+      '/pharmacie/prelevements/',
+      {
+        'medicament_id': medicamentId,
+        'quantite': quantite,
+      },
+    );
+
+    if (response.statusCode == 200) {
+      final resultat = jsonDecode(
+        utf8.decode(response.bodyBytes),
+      );
+
+      if (resultat is Map<String, dynamic>) {
+        return resultat;
+      }
+
+      throw Exception(
+        'Format de réponse inattendu après le prélèvement.',
+      );
+    }
+
+    throw _erreurHttp(
+      'Erreur lors du prélèvement FEFO.',
+      response,
+    );
+  }
+
+
+    Future<void> validerCommande(int commandeId) async {
+    final response = await _post(
+      '/pharmacie/commandes/$commandeId/valider/',
+      {},
+    );
+
+    if (response.statusCode != 200) {
+      throw _erreurHttp(
+        'Erreur lors de la validation de la commande.',
+        response,
+      );
+    }
+  }
 }

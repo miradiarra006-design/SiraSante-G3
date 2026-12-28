@@ -6,7 +6,6 @@ from .models import (
     Commande,
     LigneCommande,
     ReceptionCommande,
-    LigneReception,
 )
 
 
@@ -25,10 +24,7 @@ class MedicamentSerializer(serializers.ModelSerializer):
             "date_creation",
         ]
 
-        read_only_fields = [
-            "id",
-            "date_creation",
-        ]
+        read_only_fields = ["id", "date_creation"]
 
 
 class FournisseurSerializer(serializers.ModelSerializer):
@@ -46,10 +42,7 @@ class FournisseurSerializer(serializers.ModelSerializer):
             "date_creation",
         ]
 
-        read_only_fields = [
-            "id",
-            "date_creation",
-        ]
+        read_only_fields = ["id", "date_creation"]
 
 
 class LigneCommandeSerializer(serializers.ModelSerializer):
@@ -113,7 +106,7 @@ class CommandeSerializer(serializers.ModelSerializer):
     def validate_lignes(self, lignes):
         if not lignes:
             raise serializers.ValidationError(
-                "Une commande doit contenir au moins un mÃ©dicament."
+                "Une commande doit contenir au moins un médicament."
             )
 
         medicaments = [
@@ -123,7 +116,8 @@ class CommandeSerializer(serializers.ModelSerializer):
 
         if len(medicaments) != len(set(medicaments)):
             raise serializers.ValidationError(
-                "Un mÃ©dicament ne peut apparaÃ®tre qu'une seule fois dans une commande."
+                "Un médicament ne peut apparaître qu'une seule fois "
+                "dans une commande."
             )
 
         return lignes
@@ -143,14 +137,63 @@ class CommandeSerializer(serializers.ModelSerializer):
             )
 
         return commande
-class LigneReceptionSerializer(serializers.Serializer):
-    ligne_commande = serializers.PrimaryKeyRelatedField(
-        queryset=LigneCommande.objects.all()
+
+
+# Données reçues pour chaque lot lors d'une réception.
+class LotReceptionSerializer(serializers.Serializer):
+
+    numero_lot = serializers.CharField(
+        max_length=100,
+        trim_whitespace=True,
     )
-    quantite_recue = serializers.IntegerField(min_value=1)
+
+    date_peremption = serializers.DateField()
+
+    quantite_recue = serializers.IntegerField(
+        min_value=1,
+    )
+
+
+# Données d'une ligne de réception.
+class LigneReceptionSerializer(serializers.Serializer):
+
+    ligne_commande = serializers.PrimaryKeyRelatedField(
+        queryset=LigneCommande.objects.all(),
+        write_only=True,
+    )
+
+    lots = LotReceptionSerializer(
+        many=True,
+        allow_empty=False,
+        write_only=True,
+    )
+
+    def to_representation(self, instance):
+        """
+        Affiche les informations d'une ligne de réception
+        et les lots réellement enregistrés en base de données.
+        """
+
+        lots = instance.lots.select_related("lot").all()
+
+        return {
+            "id": instance.pk,
+            "ligne_commande": instance.ligne_commande_id,
+            "medicament_nom": instance.ligne_commande.medicament.nom,
+            "quantite_recue": instance.quantite_recue,
+            "lots": [
+                {
+                    "numero_lot": ligne_lot.lot.numero_lot,
+                    "date_peremption": ligne_lot.lot.date_peremption,
+                    "quantite_recue": ligne_lot.quantite_recue,
+                }
+                for ligne_lot in lots
+            ],
+        }
 
 
 class ReceptionCommandeSerializer(serializers.ModelSerializer):
+
     lignes = LigneReceptionSerializer(many=True)
 
     commande_numero = serializers.CharField(
@@ -188,16 +231,18 @@ class ReceptionCommandeSerializer(serializers.ModelSerializer):
     def validate_lignes(self, lignes):
         if not lignes:
             raise serializers.ValidationError(
-                "La rÃ©ception doit contenir au moins un mÃ©dicament."
+                "La réception doit contenir au moins un médicament."
             )
 
         identifiants = [
-            ligne["ligne_commande"].pk for ligne in lignes
+            ligne["ligne_commande"].pk
+            for ligne in lignes
         ]
 
         if len(identifiants) != len(set(identifiants)):
             raise serializers.ValidationError(
-                "Une ligne de commande ne peut apparaÃ®tre qu'une seule fois."
+                "Une ligne de commande ne peut apparaître "
+                "qu'une seule fois."
             )
 
         return lignes
