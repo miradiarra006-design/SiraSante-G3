@@ -1,10 +1,12 @@
-from rest_framework import serializers
+﻿from rest_framework import serializers
 
 from .models import (
     Medicament,
     Fournisseur,
     Commande,
     LigneCommande,
+    ReceptionCommande,
+    LigneReception,
 )
 
 
@@ -111,7 +113,7 @@ class CommandeSerializer(serializers.ModelSerializer):
     def validate_lignes(self, lignes):
         if not lignes:
             raise serializers.ValidationError(
-                "Une commande doit contenir au moins un médicament."
+                "Une commande doit contenir au moins un mÃ©dicament."
             )
 
         medicaments = [
@@ -121,7 +123,7 @@ class CommandeSerializer(serializers.ModelSerializer):
 
         if len(medicaments) != len(set(medicaments)):
             raise serializers.ValidationError(
-                "Un médicament ne peut apparaître qu'une seule fois dans une commande."
+                "Un mÃ©dicament ne peut apparaÃ®tre qu'une seule fois dans une commande."
             )
 
         return lignes
@@ -141,3 +143,77 @@ class CommandeSerializer(serializers.ModelSerializer):
             )
 
         return commande
+class LigneReceptionSerializer(serializers.Serializer):
+    ligne_commande = serializers.PrimaryKeyRelatedField(
+        queryset=LigneCommande.objects.all()
+    )
+    quantite_recue = serializers.IntegerField(min_value=1)
+
+
+class ReceptionCommandeSerializer(serializers.ModelSerializer):
+    lignes = LigneReceptionSerializer(many=True)
+
+    commande_numero = serializers.CharField(
+        source="commande.numero",
+        read_only=True,
+    )
+
+    receptionnee_par_nom = serializers.CharField(
+        source="receptionnee_par.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = ReceptionCommande
+        fields = [
+            "id",
+            "numero",
+            "commande",
+            "commande_numero",
+            "date_reception",
+            "receptionnee_par",
+            "receptionnee_par_nom",
+            "observation",
+            "lignes",
+        ]
+
+        read_only_fields = [
+            "id",
+            "numero",
+            "date_reception",
+            "receptionnee_par",
+            "receptionnee_par_nom",
+        ]
+
+    def validate_lignes(self, lignes):
+        if not lignes:
+            raise serializers.ValidationError(
+                "La rÃ©ception doit contenir au moins un mÃ©dicament."
+            )
+
+        identifiants = [
+            ligne["ligne_commande"].pk for ligne in lignes
+        ]
+
+        if len(identifiants) != len(set(identifiants)):
+            raise serializers.ValidationError(
+                "Une ligne de commande ne peut apparaÃ®tre qu'une seule fois."
+            )
+
+        return lignes
+
+    def create(self, validated_data):
+        from .services import enregistrer_reception
+
+        lignes_data = validated_data.pop("lignes")
+        commande = validated_data.pop("commande")
+
+        request = self.context["request"]
+
+        return enregistrer_reception(
+            commande_id=commande.pk,
+            lignes_data=lignes_data,
+            utilisateur=request.user,
+            observation=validated_data.get("observation", ""),
+            adresse_ip=request.META.get("REMOTE_ADDR"),
+        )

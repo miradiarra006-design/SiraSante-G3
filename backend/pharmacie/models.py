@@ -116,3 +116,75 @@ class LigneCommande(models.Model):
 
     def __str__(self):
         return f"{self.medicament} - {self.quantite}"
+class StockMedicament(models.Model):
+    """Stock actuel disponible pour chaque médicament."""
+
+    medicament = models.OneToOneField(
+        Medicament,
+        on_delete=models.PROTECT,
+        related_name="stock",
+    )
+    quantite = models.PositiveIntegerField(default=0)
+    date_modification = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.medicament.nom} : {self.quantite}"
+
+
+class ReceptionCommande(models.Model):
+    """Enregistrement d'une réception de commande."""
+
+    commande = models.ForeignKey(
+        Commande,
+        on_delete=models.PROTECT,
+        related_name="receptions",
+    )
+    numero = models.CharField(max_length=40, unique=True, blank=True)
+    date_reception = models.DateTimeField(default=timezone.now)
+    receptionnee_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="receptions_pharmacie",
+    )
+    observation = models.TextField(blank=True)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if not self.numero:
+            self.numero = f"REC-{timezone.localdate():%Y%m%d}-{self.pk:05d}"
+            super().save(update_fields=["numero"])
+
+    def __str__(self):
+        return self.numero or f"Réception {self.pk}"
+
+
+class LigneReception(models.Model):
+    """Quantité reçue pour un médicament d'une commande."""
+
+    reception = models.ForeignKey(
+        ReceptionCommande,
+        on_delete=models.CASCADE,
+        related_name="lignes",
+    )
+    ligne_commande = models.ForeignKey(
+        LigneCommande,
+        on_delete=models.PROTECT,
+        related_name="lignes_reception",
+    )
+    quantite_recue = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantite_recue__gt=0),
+                name="quantite_recue_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.ligne_commande.medicament.nom} "
+            f"- {self.quantite_recue}"
+        )
