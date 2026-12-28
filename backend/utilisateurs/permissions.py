@@ -10,6 +10,7 @@ from .roles import (
     ACTION_ENREGISTRER_PATIENT,
     ACTION_GERER_UTILISATEURS,
     ACTION_RECHERCHER_PATIENT,
+    ROLE_MEDECIN,
     a_la_permission,
     a_le_module,
 )
@@ -121,3 +122,15 @@ def permission_module(module):
             return a_le_module(request.user, module)
 
     return _PermissionModule
+
+
+class PeutDeclarerUrgence(BasePermission):
+    """US14 : seul le médecin peut déclarer un soin d'urgence."""
+
+    message = "Seul le médecin peut enregistrer un soin d'urgence."
+
+    def has_permission(self, request, view):
+        return (
+            request.user.is_authenticated
+            and request.user.groups.filter(name=ROLE_MEDECIN).exists()
+        )
