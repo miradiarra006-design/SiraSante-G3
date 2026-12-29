@@ -1,11 +1,14 @@
 from django.db import transaction
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.fields import BooleanField
 from rest_framework.generics import ListAPIView, get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from utilisateurs.permissions import PeutCreerTicket, PeutEncaisser
+from utilisateurs.permissions import PeutCreerTicket, PeutDeclarerUrgence, PeutEncaisser
+
 from .journal import journaliser
 from .models import Tarif, Ticket
 from .serializers import PaiementSerializer, TarifSerializer, TicketSerializer
@@ -21,7 +24,7 @@ class TarifListe(ListAPIView):
 
 class TicketViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
                     mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    """US12 : créer un ticket pour un patient, avec le tarif correspondant au service."""
+    """US12 à US14 : gestion des tickets et paiements."""
 
     queryset = Ticket.objects.select_related("tarif", "patient").order_by("-date_creation")
     serializer_class = TicketSerializer
@@ -39,12 +42,42 @@ class TicketViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
 
     def perform_create(self, serializer):
         ticket = serializer.save()
-        journaliser(self.request, "CREATION_TICKET",
-                    f"Ticket {ticket.numero} de {ticket.montant_applique} FCFA pour le patient {ticket.patient.numero_dossier}.")
+
+        if ticket.urgence:
+            action_journal = "CREATION_TICKET_URGENCE"
+            description = (
+                f"Ticket urgent {ticket.numero} de "
+                f"{ticket.montant_applique} FCFA pour le patient "
+                f"{ticket.patient.numero_dossier}."
+            )
+        else:
+            action_journal = "CREATION_TICKET"
+            description = (
+                f"Ticket {ticket.numero} de "
+                f"{ticket.montant_applique} FCFA pour le patient "
+                f"{ticket.patient.numero_dossier}."
+            )
+
+        journaliser(self.request, action_journal, description)
 
     def get_permissions(self):
         if self.action == "payer":
             return [IsAuthenticated(), PeutEncaisser()]
+
+        if self.action == "create":
+            # Même interprétation que DRF (true, 1, on, t, y, yes…) pour
+            # empêcher qu'une autre écriture de « vrai » contourne la
+            # permission réservée au médecin.
+            try:
+                urgence = BooleanField().to_internal_value(
+                    self.request.data.get("urgence", False)
+                )
+            except ValidationError:
+                urgence = False
+
+            if urgence:
+                return [IsAuthenticated(), PeutDeclarerUrgence()]
+
         return super().get_permissions()
 
     @action(detail=True, methods=["post"])

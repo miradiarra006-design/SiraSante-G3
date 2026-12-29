@@ -127,3 +127,56 @@ class PaiementTests(APITestCase):
             corps = {"mode": "MOBILE_MONEY", "reference_transaction": "om-123"}
             self.assertEqual(self.payer(t1, **corps).status_code, 201)
             self.assertEqual(self.payer(t2, **corps).status_code, 400)
+
+
+class UrgenceTests(APITestCase):
+    """US14 : gestion des urgences avec paiement différé."""
+
+    def setUp(self):
+        self.medecin = creer_utilisateur("Médecin")
+        self.patient = creer_patient()
+
+    def ticket(self, **corps):
+        corps.setdefault("patient", self.patient.pk)
+        corps.setdefault("service", "CONSULTATION")
+        return self.client.post("/api/tickets/", corps, format="json")
+
+    def test_medecin_declare_urgence_en_paiement_differe(self):
+        self.client.force_authenticate(self.medecin)
+        r = self.ticket(urgence=True)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual((r.data["statut"], r.data["urgence"]), ("DIFFERE", True))
+
+    def test_urgence_tracee_dans_le_journal(self):
+        self.client.force_authenticate(self.medecin)
+        self.ticket(urgence=True)
+        journal = JournalAudit.objects.get(action="CREATION_TICKET_URGENCE")
+        self.assertEqual(journal.utilisateur, self.medecin)
+
+    def test_seul_le_medecin_declare_urgence(self):
+        for role in ("Agent d'accueil", "Caissier", "Infirmier", "Pharmacien"):
+            self.client.force_authenticate(creer_utilisateur(role))
+            self.assertEqual(self.ticket(urgence=True).status_code, 403, role)
+
+    def test_autres_ecritures_de_vrai_ne_contournent_pas(self):
+        self.client.force_authenticate(creer_utilisateur("Agent d'accueil"))
+        for valeur in (True, 1, "1", "true", "on", "t", "y", "yes"):
+            self.assertEqual(self.ticket(urgence=valeur).status_code, 403, valeur)
+
+    def test_ticket_ordinaire_sans_urgence_inchange(self):
+        self.client.force_authenticate(creer_utilisateur("Agent d'accueil"))
+        r = self.ticket(urgence=False)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual((r.data["statut"], r.data["urgence"]), ("EN_ATTENTE", False))
+
+    def test_ticket_urgent_paye_plus_tard_par_le_caissier(self):
+        self.client.force_authenticate(self.medecin)
+        ticket = self.ticket(urgence=True).data
+        self.client.force_authenticate(creer_utilisateur("Caissier"))
+        r = self.client.post(
+            f"/api/tickets/{ticket['id']}/payer/",
+            {"montant": ticket["montant_applique"], "mode": "ESPECES"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data["statut"], "PAYE")

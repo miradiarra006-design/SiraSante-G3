@@ -49,7 +49,7 @@ class TicketSerializer(serializers.ModelSerializer):
         model = Ticket
         fields = ["id", "uuid", "numero", "patient", "patient_nom", "patient_telephone", "service",
                   "tarif_libelle", "montant_applique", "statut", "urgence", "date_creation", "paiements"]
-        read_only_fields = ["id", "numero", "montant_applique", "statut", "urgence", "date_creation"]
+        read_only_fields = ["id", "numero", "montant_applique", "statut", "date_creation"]
         extra_kwargs = {"uuid": {"required": False}}
 
     def get_patient_nom(self, obj):
@@ -57,8 +57,32 @@ class TicketSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         service = validated_data.pop("service")
-        categorie = categorie_pour(service, age_en_annees(validated_data["patient"]))
-        tarif = Tarif.objects.get(categorie=categorie, actif=True)
-        statut = Ticket.Statut.PAYE if tarif.montant == 0 else Ticket.Statut.EN_ATTENTE  # vaccination gratuite
-        return Ticket.objects.create(tarif=tarif, montant_applique=tarif.montant, statut=statut,
-                                     cree_par=self.context["request"].user, **validated_data)
+        urgence = validated_data.pop("urgence", False)
+
+        categorie = categorie_pour(
+            service,
+            age_en_annees(validated_data["patient"])
+        )
+
+        tarif = Tarif.objects.get(
+            categorie=categorie,
+            actif=True
+        )
+
+        if urgence:
+            statut = Ticket.Statut.DIFFERE
+        else:
+            statut = (
+                Ticket.Statut.PAYE
+                if tarif.montant == 0
+                else Ticket.Statut.EN_ATTENTE
+            )
+
+        return Ticket.objects.create(
+            tarif=tarif,
+            montant_applique=tarif.montant,
+            statut=statut,
+            urgence=urgence,
+            cree_par=self.context["request"].user,
+            **validated_data
+        )
