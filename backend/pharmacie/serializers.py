@@ -1,4 +1,5 @@
 ﻿from rest_framework import serializers
+from patients.models import Patient, Prescription
 
 from .models import (
     Medicament,
@@ -6,6 +7,10 @@ from .models import (
     Commande,
     LigneCommande,
     ReceptionCommande,
+    Delivrance,
+    LigneDelivrance,
+    LigneLotDelivrance,
+    LotMedicament,
 )
 
 
@@ -257,6 +262,177 @@ class ReceptionCommandeSerializer(serializers.ModelSerializer):
 
         return enregistrer_reception(
             commande_id=commande.pk,
+            lignes_data=lignes_data,
+            utilisateur=request.user,
+            observation=validated_data.get("observation", ""),
+            adresse_ip=request.META.get("REMOTE_ADDR"),
+        )
+
+
+class LigneDelivranceSerializer(serializers.Serializer):
+    medicament = serializers.PrimaryKeyRelatedField(
+        queryset=Medicament.objects.filter(actif=True)
+    )
+
+    quantite = serializers.IntegerField(min_value=1)
+
+
+class LotDelivranceSerializer(serializers.ModelSerializer):
+    numero_lot = serializers.CharField(
+        source="lot.numero_lot",
+        read_only=True,
+    )
+
+    date_peremption = serializers.DateField(
+        source="lot.date_peremption",
+        read_only=True,
+    )
+
+    class Meta:
+        model = LigneLotDelivrance
+        fields = [
+            "id",
+            "lot",
+            "numero_lot",
+            "date_peremption",
+            "quantite_prelevee",
+        ]
+
+
+class DetailLigneDelivranceSerializer(serializers.ModelSerializer):
+    medicament_nom = serializers.CharField(
+        source="medicament.nom",
+        read_only=True,
+    )
+
+    lots = LotDelivranceSerializer(
+        many=True,
+        read_only=True,
+    )
+
+    class Meta:
+        model = LigneDelivrance
+        fields = [
+            "id",
+            "medicament",
+            "medicament_nom",
+            "quantite",
+            "lots",
+        ]
+
+
+class DelivranceSerializer(serializers.ModelSerializer):
+    patient = serializers.PrimaryKeyRelatedField(
+        queryset=Patient.objects.all()
+    )
+
+    prescription = serializers.PrimaryKeyRelatedField(
+        queryset=Prescription.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+
+    lignes = LigneDelivranceSerializer(
+        many=True,
+        write_only=True,
+    )
+
+    lignes_detail = DetailLigneDelivranceSerializer(
+        source="lignes",
+        many=True,
+        read_only=True,
+    )
+
+    patient_nom = serializers.CharField(
+        source="patient.nom",
+        read_only=True,
+    )
+
+    patient_prenom = serializers.CharField(
+        source="patient.prenom",
+        read_only=True,
+    )
+
+    numero_dossier = serializers.CharField(
+        source="patient.numero_dossier",
+        read_only=True,
+    )
+
+    delivre_par_nom = serializers.CharField(
+        source="delivre_par.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = Delivrance
+        fields = [
+            "id",
+            "numero",
+            "patient",
+            "patient_nom",
+            "patient_prenom",
+            "numero_dossier",
+            "prescription",
+            "date_delivrance",
+            "delivre_par",
+            "delivre_par_nom",
+            "observation",
+            "lignes",
+            "lignes_detail",
+        ]
+
+        read_only_fields = [
+            "id",
+            "numero",
+            "date_delivrance",
+            "delivre_par",
+            "delivre_par_nom",
+        ]
+
+    def validate_lignes(self, lignes):
+        if not lignes:
+            raise serializers.ValidationError(
+                "La délivrance doit contenir au moins un médicament."
+            )
+
+        medicaments = [
+            ligne["medicament"].pk
+            for ligne in lignes
+        ]
+
+        if len(medicaments) != len(set(medicaments)):
+            raise serializers.ValidationError(
+                "Un médicament ne peut apparaître qu'une seule fois."
+            )
+
+        return lignes
+
+    def validate(self, attrs):
+        patient = attrs.get("patient")
+        prescription = attrs.get("prescription")
+
+        if prescription and patient:
+            if prescription.consultation.visite.patient_id != patient.pk:
+                raise serializers.ValidationError({
+                    "prescription": (
+                        "Cette prescription ne correspond pas au patient."
+                    )
+                })
+
+        return attrs
+
+    def create(self, validated_data):
+        from .services import enregistrer_delivrance
+
+        lignes_data = validated_data.pop("lignes")
+        patient = validated_data.pop("patient")
+        prescription = validated_data.pop("prescription", None)
+
+        request = self.context["request"]
+
+        return enregistrer_delivrance(
+            patient_id=patient.pk,
+            prescription_id=prescription.pk if prescription else None,
             lignes_data=lignes_data,
             utilisateur=request.user,
             observation=validated_data.get("observation", ""),

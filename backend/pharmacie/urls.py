@@ -11,6 +11,8 @@ from .views import (
     ListeCreerReceptionView,
     ListeStockMedicamentView,
     PrelevementFEFOView,
+    ListeCreerDelivranceView,
+    DetailDelivranceView,
 )
 
 
@@ -97,5 +99,21 @@ urlpatterns = [
         "pharmacie/prelevements/",
         PrelevementFEFOView.as_view(),
         name="prelevement-fefo",
+    ),
+
+    # ==========================================
+    # DELIVRANCES DE MEDICAMENTS - US11
+    # ==========================================
+
+    path(
+        "pharmacie/delivrances/",
+        ListeCreerDelivranceView.as_view(),
+        name="liste-creer-delivrances",
+    ),
+
+    path(
+        "pharmacie/delivrances/<int:pk>/",
+        DetailDelivranceView.as_view(),
+        name="detail-delivrance",
     ),
 ]

@@ -16,6 +16,7 @@ from .models import (
     Commande,
     ReceptionCommande,
     StockMedicament,
+    Delivrance,
 )
 
 from .serializers import (
@@ -23,6 +24,7 @@ from .serializers import (
     FournisseurSerializer,
     CommandeSerializer,
     ReceptionCommandeSerializer,
+    DelivranceSerializer,
 )
 
 from .services import prelever_stock_fefo
@@ -272,3 +274,35 @@ class PrelevementFEFOView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+# ==========================================
+# DELIVRANCES DE MEDICAMENTS
+# US11
+# ==========================================
+
+class ListeCreerDelivranceView(generics.ListCreateAPIView):
+    queryset = Delivrance.objects.select_related(
+        "patient",
+        "prescription",
+        "delivre_par",
+    ).prefetch_related(
+        "lignes__medicament",
+        "lignes__lots__lot",
+    ).order_by("-date_delivrance")
+
+    serializer_class = DelivranceSerializer
+    permission_classes = PHARMACIE_PERMISSIONS
+
+
+class DetailDelivranceView(generics.RetrieveAPIView):
+    queryset = Delivrance.objects.select_related(
+        "patient",
+        "prescription",
+        "delivre_par",
+    ).prefetch_related(
+        "lignes__medicament",
+        "lignes__lots__lot",
+    )
+
+    serializer_class = DelivranceSerializer
+    permission_classes = PHARMACIE_PERMISSIONS

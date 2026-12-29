@@ -259,3 +259,122 @@ class LigneLotReception(models.Model):
 
     def __str__(self):
         return f"{self.lot} - {self.quantite_recue}"
+
+# ==========================================
+# DELIVRANCES DE MEDICAMENTS
+# US11
+# ==========================================
+
+class Delivrance(models.Model):
+    """Enregistrement d'une délivrance de médicaments à un patient."""
+
+    numero = models.CharField(
+        max_length=40,
+        unique=True,
+        blank=True,
+    )
+
+    patient = models.ForeignKey(
+        "patients.Patient",
+        on_delete=models.PROTECT,
+        related_name="delivrances",
+    )
+
+    prescription = models.ForeignKey(
+        "patients.Prescription",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="delivrances",
+    )
+
+    date_delivrance = models.DateTimeField(
+        default=timezone.now,
+    )
+
+    delivre_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="delivrances_pharmacie",
+    )
+
+    observation = models.TextField(blank=True)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if not self.numero:
+            self.numero = (
+                f"DEL-{timezone.localdate():%Y%m%d}-{self.pk:05d}"
+            )
+            super().save(update_fields=["numero"])
+
+    def __str__(self):
+        return self.numero or f"Délivrance {self.pk}"
+
+
+class LigneDelivrance(models.Model):
+    """Médicament et quantité délivrés au patient."""
+
+    delivrance = models.ForeignKey(
+        Delivrance,
+        on_delete=models.CASCADE,
+        related_name="lignes",
+    )
+
+    medicament = models.ForeignKey(
+        Medicament,
+        on_delete=models.PROTECT,
+        related_name="lignes_delivrance",
+    )
+
+    quantite = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["delivrance", "medicament"],
+                name="unique_medicament_par_delivrance",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite__gt=0),
+                name="quantite_delivrance_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.medicament.nom} - {self.quantite}"
+
+
+class LigneLotDelivrance(models.Model):
+    """Traçabilité des lots utilisés pour une délivrance."""
+
+    ligne_delivrance = models.ForeignKey(
+        LigneDelivrance,
+        on_delete=models.PROTECT,
+        related_name="lots",
+    )
+
+    lot = models.ForeignKey(
+        LotMedicament,
+        on_delete=models.PROTECT,
+        related_name="historique_delivrances",
+    )
+
+    quantite_prelevee = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ligne_delivrance", "lot"],
+                name="unique_lot_par_ligne_delivrance",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite_prelevee__gt=0),
+                name="quantite_lot_delivree_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.lot} - {self.quantite_prelevee}"

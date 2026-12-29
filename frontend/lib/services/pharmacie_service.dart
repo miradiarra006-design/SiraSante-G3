@@ -314,4 +314,49 @@ class PharmacieService {
       );
     }
   }
+
+    // ==========================================
+  // DELIVRANCES - US11
+  // ==========================================
+
+  Future<List<dynamic>> obtenirDelivrances() async {
+    final response = await _get('/pharmacie/delivrances/');
+
+    if (response.statusCode == 200) {
+      return _lireListe(response);
+    }
+
+    throw _erreurHttp(
+      'Impossible de charger les délivrances.',
+      response,
+    );
+  }
+
+  Future<Map<String, dynamic>> enregistrerDelivrance(
+    Map<String, dynamic> donnees,
+  ) async {
+    final response = await _post(
+      '/pharmacie/delivrances/',
+      donnees,
+    );
+
+    if (response.statusCode == 201) {
+      final resultat = jsonDecode(
+        utf8.decode(response.bodyBytes),
+      );
+
+      if (resultat is Map<String, dynamic>) {
+        return resultat;
+      }
+
+      throw Exception(
+        'Format de réponse inattendu après la délivrance.',
+      );
+    }
+
+    throw _erreurHttp(
+      'Erreur lors de l’enregistrement de la délivrance.',
+      response,
+    );
+  }
 }
