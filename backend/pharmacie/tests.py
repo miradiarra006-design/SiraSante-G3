@@ -8,7 +8,12 @@ from rest_framework.test import APITestCase
 
 from audit.models import JournalAudit
 
-from .services import prelever_stock_fefo
+from patients.models import Patient, Visite, Consultation, Prescription
+
+from .services import (
+    prelever_stock_fefo,
+    enregistrer_delivrance,
+)
 
 from .models import (
     Medicament,
@@ -20,6 +25,9 @@ from .models import (
     StockMedicament,
     LotMedicament,
     LigneLotReception,
+    Delivrance,
+    LigneDelivrance,
+    LigneLotDelivrance,
 )
 
 
@@ -606,6 +614,37 @@ class PharmacieTests(APITestCase):
 
         return lot
 
+    def creer_patient(self):
+        return Patient.objects.create(
+            nom="Traore",
+            prenom="Aminata",
+            sexe="F",
+            telephone="76112233",
+            quartier="Bamako",
+        )
+
+    def creer_prescription(self, patient):
+        visite = Visite.objects.create(
+            patient=patient,
+            utilisateur=self.pharmacien,
+            date_reelle=timezone.now(),
+            service="Consultation",
+            urgence=False,
+            statut="TERMINEE",
+        )
+
+        consultation = Consultation.objects.create(
+            visite=visite,
+            utilisateur=self.pharmacien,
+            motif="Fièvre",
+            statut="TERMINEE",
+        )
+
+        return Prescription.objects.create(
+        consultation=consultation,
+        date=timezone.now(),
+        )
+
     def test_prelevement_fefo_utilise_le_lot_le_plus_proche(self):
         aujourd_hui = timezone.localdate()
 
@@ -819,3 +858,247 @@ class PharmacieTests(APITestCase):
         )
 
         self.assertEqual(reponse.status_code, 403)
+        # ==========================================
+    # TESTS US11 : DÉLIVRANCE DES MÉDICAMENTS
+    # ==========================================
+
+    def test_api_delivrance_sans_prescription_et_prelevement_fefo(self):
+        aujourd_hui = timezone.localdate()
+
+        lot1 = self.creer_lot_stock(
+            "LOT-DEL-001",
+            aujourd_hui + timedelta(days=10),
+            20,
+        )
+
+        lot2 = self.creer_lot_stock(
+            "LOT-DEL-002",
+            aujourd_hui + timedelta(days=30),
+            30,
+        )
+
+        patient = self.creer_patient()
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "lignes": [
+                    {
+                        "medicament": self.medicament.pk,
+                        "quantite": 15,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(Delivrance.objects.count(), 1)
+        self.assertEqual(LigneDelivrance.objects.count(), 1)
+        self.assertEqual(LigneLotDelivrance.objects.count(), 1)
+
+        delivrance = Delivrance.objects.get()
+        self.assertIsNone(delivrance.prescription)
+
+        lot1.refresh_from_db()
+        lot2.refresh_from_db()
+
+        self.assertEqual(lot1.quantite_restante, 5)
+        self.assertEqual(lot2.quantite_restante, 30)
+
+        stock = StockMedicament.objects.get(medicament=self.medicament)
+        self.assertEqual(stock.quantite, 35)
+
+    def test_api_delivrance_avec_prescription(self):
+        aujourd_hui = timezone.localdate()
+
+        self.creer_lot_stock(
+            "LOT-DEL-003",
+            aujourd_hui + timedelta(days=20),
+            50,
+        )
+
+        patient = self.creer_patient()
+        prescription = self.creer_prescription(patient)
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "prescription": prescription.pk,
+                "lignes": [
+                    {
+                        "medicament": self.medicament.pk,
+                        "quantite": 10,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+
+        delivrance = Delivrance.objects.get()
+        self.assertEqual(delivrance.patient, patient)
+        self.assertEqual(delivrance.prescription, prescription)
+        self.assertEqual(delivrance.lignes.count(), 1)
+
+    def test_api_delivrance_refuse_stock_insuffisant(self):
+        aujourd_hui = timezone.localdate()
+
+        lot = self.creer_lot_stock(
+            "LOT-DEL-004",
+            aujourd_hui + timedelta(days=20),
+            5,
+        )
+
+        patient = self.creer_patient()
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "lignes": [
+                    {
+                        "medicament": self.medicament.pk,
+                        "quantite": 10,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual(Delivrance.objects.count(), 0)
+        self.assertEqual(LigneDelivrance.objects.count(), 0)
+        self.assertEqual(LigneLotDelivrance.objects.count(), 0)
+
+        lot.refresh_from_db()
+        self.assertEqual(lot.quantite_restante, 5)
+
+        stock = StockMedicament.objects.get(
+            medicament=self.medicament
+        )
+        self.assertEqual(stock.quantite, 5)
+
+    def test_api_delivrance_refuse_prescription_autre_patient(self):
+        aujourd_hui = timezone.localdate()
+
+        self.creer_lot_stock(
+            "LOT-DEL-005",
+            aujourd_hui + timedelta(days=20),
+            50,
+        )
+
+        patient = self.creer_patient()
+        autre_patient = Patient.objects.create(
+            nom="Diallo",
+            prenom="Mariam",
+            sexe="F",
+            telephone="70112233",
+            quartier="Bamako",
+        )
+
+        prescription = self.creer_prescription(autre_patient)
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "prescription": prescription.pk,
+                "lignes": [
+                    {
+                        "medicament": self.medicament.pk,
+                        "quantite": 10,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual(Delivrance.objects.count(), 0)
+
+        stock = StockMedicament.objects.get(
+            medicament=self.medicament
+        )
+        self.assertEqual(stock.quantite, 50)
+
+    def test_api_delivrance_refuse_agent_accueil(self):
+        utilisateur = creer_utilisateur("Agent d'accueil")
+        self.client.force_authenticate(utilisateur)
+
+        patient = self.creer_patient()
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "lignes": [
+                    {
+                        "medicament": self.medicament.pk,
+                        "quantite": 5,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 403)
+        self.assertEqual(Delivrance.objects.count(), 0)
+
+    def test_api_delivrance_refuse_lignes_vides(self):
+        patient = self.creer_patient()
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "lignes": [],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual(Delivrance.objects.count(), 0)
+
+    def test_api_delivrance_refuse_quantite_zero(self):
+        patient = self.creer_patient()
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "lignes": [
+                    {
+                        "medicament": self.medicament.pk,
+                        "quantite": 0,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual(Delivrance.objects.count(), 0)
+
+    def test_api_delivrance_refuse_medicament_inexistant(self):
+        patient = self.creer_patient()
+
+        reponse = self.client.post(
+            "/api/pharmacie/delivrances/",
+            {
+                "patient": patient.pk,
+                "lignes": [
+                    {
+                        "medicament": 999999,
+                        "quantite": 5,
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual(Delivrance.objects.count(), 0)

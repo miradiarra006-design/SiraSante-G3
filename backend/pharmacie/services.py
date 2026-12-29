@@ -2,6 +2,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
+from patients.models import Patient, Prescription
 
 from audit.models import JournalAudit
 
@@ -14,6 +15,9 @@ from .models import (
     LotMedicament,
     LigneLotReception,
     Medicament,
+    Delivrance,
+    LigneDelivrance,
+    LigneLotDelivrance,
 )
 
 
@@ -410,3 +414,152 @@ def prelever_stock_fefo(medicament_id, quantite):
     ])
 
     return lots_preleves
+
+
+@transaction.atomic
+def enregistrer_delivrance(
+    patient_id,
+    lignes_data,
+    utilisateur,
+    prescription_id=None,
+    observation="",
+    adresse_ip=None,
+):
+    """
+    US11 : enregistrer une délivrance de médicaments,
+    prélever automatiquement le stock selon FEFO
+    et conserver la traçabilité des lots.
+    """
+
+    # Vérifier le patient.
+    try:
+        patient = Patient.objects.select_for_update().get(
+            pk=patient_id
+        )
+    except Patient.DoesNotExist:
+        raise ValidationError("Ce patient n'existe pas.")
+
+    # Vérifier la prescription si elle est fournie.
+    prescription = None
+
+    if prescription_id is not None:
+        try:
+            prescription = (
+                Prescription.objects.select_related(
+                    "consultation__visite__patient"
+                ).get(pk=prescription_id)
+            )
+        except Prescription.DoesNotExist:
+            raise ValidationError("Cette prescription n'existe pas.")
+
+        if prescription.consultation.visite.patient_id != patient.pk:
+            raise ValidationError(
+                "Cette prescription ne correspond pas au patient sélectionné."
+            )
+
+    # Vérifier les lignes de délivrance.
+    if not lignes_data:
+        raise ValidationError(
+            "La délivrance doit contenir au moins un médicament."
+        )
+
+    identifiants = [
+        ligne["medicament"].pk
+        for ligne in lignes_data
+    ]
+
+    if len(identifiants) != len(set(identifiants)):
+        raise ValidationError(
+            "Un médicament ne peut apparaître qu'une seule fois."
+        )
+
+    lignes_valides = []
+
+    for donnee in lignes_data:
+        medicament = donnee["medicament"]
+        quantite = donnee["quantite"]
+
+        if not isinstance(quantite, int) or isinstance(quantite, bool):
+            raise ValidationError(
+                "La quantité doit être un nombre entier."
+            )
+
+        if quantite <= 0:
+            raise ValidationError(
+                "La quantité doit être supérieure à zéro."
+            )
+
+        try:
+            medicament = Medicament.objects.get(
+                pk=medicament.pk,
+                actif=True,
+            )
+        except Medicament.DoesNotExist:
+            raise ValidationError(
+                "Un médicament sélectionné n'existe pas ou est inactif."
+            )
+
+        lignes_valides.append({
+            "medicament": medicament,
+            "quantite": quantite,
+        })
+
+    # Créer la délivrance.
+    delivrance = Delivrance.objects.create(
+        patient=patient,
+        prescription=prescription,
+        delivre_par=utilisateur,
+        observation=observation,
+    )
+
+    details_medicaments = []
+
+    # Enregistrer les lignes et prélever les lots selon FEFO.
+    for ligne_data in lignes_valides:
+        medicament = ligne_data["medicament"]
+        quantite = ligne_data["quantite"]
+
+        ligne_delivrance = LigneDelivrance.objects.create(
+            delivrance=delivrance,
+            medicament=medicament,
+            quantite=quantite,
+        )
+
+        lots_preleves = prelever_stock_fefo(
+            medicament_id=medicament.pk,
+            quantite=quantite,
+        )
+
+        for lot_data in lots_preleves:
+            lot = LotMedicament.objects.get(
+                pk=lot_data["lot_id"]
+            )
+
+            LigneLotDelivrance.objects.create(
+                ligne_delivrance=ligne_delivrance,
+                lot=lot,
+                quantite_prelevee=lot_data["quantite_prelevee"],
+            )
+
+        details_medicaments.append(
+            f"{medicament.nom} : {quantite}"
+        )
+
+    # Journaliser la délivrance.
+    details = (
+        f"Délivrance {delivrance.numero} au patient "
+        f"{patient.numero_dossier}. Médicaments : "
+        f"{', '.join(details_medicaments)}."
+    )
+
+    if prescription:
+        details += f" Prescription associée : {prescription.pk}."
+
+    JournalAudit.objects.create(
+        utilisateur=utilisateur,
+        action="DELIVRANCE_MEDICAMENTS",
+        description=details,
+        adresse_ip=adresse_ip,
+    )
+
+    return delivrance
