@@ -1,4 +1,4 @@
-from django.db import transaction, IntegrityError
+﻿from django.db import transaction, IntegrityError
 from django.db.models import F, Sum
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -12,7 +12,9 @@ from utilisateurs.permissions import (
     PeutCreerTicket,
     PeutEncaisser,
     PeutDeclarerUrgence,
-    permission_module
+    permission_module,
+    PeutConsulterTickets,
+
 )
 from utilisateurs.roles import MODULE_CAISSE
 from .journal import journaliser
@@ -82,10 +84,9 @@ class TicketViewSet(
     serializer_class = TicketSerializer
 
     permission_classes = [
-        IsAuthenticated,
-        PeutCreerTicket
-    ]
-
+    IsAuthenticated,
+    PeutConsulterTickets
+]
     def get_queryset(self):
 
         qs = super().get_queryset()
@@ -135,7 +136,6 @@ class TicketViewSet(
     def get_permissions(self):
 
         if self.action == "payer":
-
             return [
                 IsAuthenticated(),
                 PeutEncaisser()
@@ -148,18 +148,27 @@ class TicketViewSet(
             ).lower() in ("true", "1", "yes")
 
             if urgence:
-
                 return [
                     IsAuthenticated(),
                     PeutDeclarerUrgence()
                 ]
+
+            return [
+                IsAuthenticated(),
+                PeutCreerTicket()
+            ]
+
         if self.action == "modifier":
             return [
                 IsAuthenticated(),
-                permission_module(MODULE_CAISSE)(),
-            ]    
+                permission_module(MODULE_CAISSE)()
+            ]
 
-        return super().get_permissions()
+        return super().get_permissions()    
+
+   
+
+
 
     @action(detail=True, methods=["post"])
     def payer(self, request, pk=None):
@@ -1289,4 +1298,319 @@ class RapportFinancierViewSet(viewsets.GenericViewSet):
             f'attachment; filename="rapport_financier_{mois:02d}_{annee}.pdf"'
         )
 
-        return response    
+        return response
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="generer-annuel"
+    )
+    def generer_annuel(self, request):
+        """
+        US18 : génère un rapport financier annuel au format PDF.
+        """
+
+        annee = request.query_params.get("annee")
+
+        if not annee:
+            raise ValidationError({
+                "detail": "Le paramètre annee est obligatoire."
+            })
+
+        try:
+            annee = int(annee)
+        except (ValueError, TypeError):
+            raise ValidationError({
+                "detail": "L'année doit être un nombre."
+            })
+
+        if annee < 2000 or annee > 2100:
+            raise ValidationError({
+                "detail": "L'année doit être comprise entre 2000 et 2100."
+            })
+
+        # Enregistrer la génération du rapport annuel.
+        rapport = RapportFinancier.objects.create(
+            mois=None,
+            annee=annee,
+            type="FINANCIER_ANNUEL"
+        )
+
+        # Préparer les totaux annuels.
+        total_entrees = 0
+        total_sorties = 0
+        total_remboursements = 0
+        total_paiements = 0
+        paiements_especes = 0
+        paiements_mobile_money = 0
+        nombre_paiements = 0
+
+        nombre_tickets = 0
+        tickets_payes = 0
+        tickets_en_attente = 0
+        tickets_differes = 0
+        tickets_annules = 0
+
+        donnees_mensuelles = [
+            ["MOIS", "ENTREES", "SORTIES", "SOLDE", "PAIEMENTS"]
+        ]
+
+        noms_mois = [
+            "Janvier", "Février", "Mars", "Avril",
+            "Mai", "Juin", "Juillet", "Août",
+            "Septembre", "Octobre", "Novembre", "Décembre"
+        ]
+
+        # Calculer les données de chaque mois.
+        for mois in range(1, 13):
+
+            debut = timezone.make_aware(
+                datetime(annee, mois, 1)
+            )
+
+            if mois == 12:
+                fin = timezone.make_aware(
+                    datetime(annee + 1, 1, 1)
+                )
+            else:
+                fin = timezone.make_aware(
+                    datetime(annee, mois + 1, 1)
+                )
+
+            mouvements = MouvementCaisse.objects.filter(
+                dateOperation__gte=debut,
+                dateOperation__lt=fin
+            )
+
+            entrees = mouvements.filter(
+                type=MouvementCaisse.Type.ENTREE
+            ).aggregate(total=Sum("montant"))["total"] or 0
+
+            sorties = mouvements.filter(
+                type=MouvementCaisse.Type.SORTIE
+            ).aggregate(total=Sum("montant"))["total"] or 0
+
+            remboursements = mouvements.filter(
+                type=MouvementCaisse.Type.SORTIE,
+                motif__icontains="remboursement"
+            ).aggregate(total=Sum("montant"))["total"] or 0
+
+            paiements = Paiement.objects.filter(
+                date_paiement__gte=debut,
+                date_paiement__lt=fin
+            )
+
+            montant_paiements = paiements.aggregate(
+                total=Sum("montant")
+            )["total"] or 0
+
+            especes = paiements.filter(
+                mode=Paiement.Mode.ESPECES
+            ).aggregate(total=Sum("montant"))["total"] or 0
+
+            mobile_money = paiements.filter(
+                mode=Paiement.Mode.MOBILE_MONEY
+            ).aggregate(total=Sum("montant"))["total"] or 0
+
+            tickets = Ticket.objects.filter(
+                date_creation__gte=debut,
+                date_creation__lt=fin
+            )
+
+            total_entrees += entrees
+            total_sorties += sorties
+            total_remboursements += remboursements
+            total_paiements += montant_paiements
+            paiements_especes += especes
+            paiements_mobile_money += mobile_money
+            nombre_paiements += paiements.count()
+
+            nombre_tickets += tickets.count()
+            tickets_payes += tickets.filter(
+                statut=Ticket.Statut.PAYE
+            ).count()
+            tickets_en_attente += tickets.filter(
+                statut=Ticket.Statut.EN_ATTENTE
+            ).count()
+            tickets_differes += tickets.filter(
+                statut=Ticket.Statut.DIFFERE
+            ).count()
+            tickets_annules += tickets.filter(
+                statut=Ticket.Statut.ANNULE
+            ).count()
+
+            donnees_mensuelles.append([
+                noms_mois[mois - 1],
+                f"{entrees:,}".replace(",", " "),
+                f"{sorties:,}".replace(",", " "),
+                f"{entrees - sorties:,}".replace(",", " "),
+                f"{montant_paiements:,}".replace(",", " ")
+            ])
+
+        solde_annuel = total_entrees - total_sorties
+
+        # Préparer le PDF.
+        buffer = BytesIO()
+
+        document = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=1.5 * cm,
+            leftMargin=1.5 * cm,
+            topMargin=1.5 * cm,
+            bottomMargin=1.5 * cm
+        )
+
+        styles = getSampleStyleSheet()
+        elements = []
+
+        elements.append(
+            Paragraph("CSCOM BENKADI", styles["Title"])
+        )
+
+        elements.append(
+            Paragraph(
+                "RAPPORT FINANCIER ANNUEL",
+                styles["Heading1"]
+            )
+        )
+
+        elements.append(
+            Paragraph(
+                f"Année : {annee}",
+                styles["Heading2"]
+            )
+        )
+
+        elements.append(Spacer(1, 15))
+
+        elements.append(
+            Paragraph(
+                f"Date de génération : "
+                f"{timezone.localtime(rapport.dateGeneration):%d/%m/%Y %H:%M}",
+                styles["Normal"]
+            )
+        )
+
+        elements.append(Spacer(1, 15))
+
+        # Tableau financier annuel.
+        donnees_financieres = [
+            ["INDICATEUR", "MONTANT (FCFA)"],
+            ["Total des entrées", f"{total_entrees:,}".replace(",", " ")],
+            ["Total des sorties", f"{total_sorties:,}".replace(",", " ")],
+            ["Solde annuel", f"{solde_annuel:,}".replace(",", " ")],
+            ["Total des remboursements", f"{total_remboursements:,}".replace(",", " ")],
+            ["Total des paiements", f"{total_paiements:,}".replace(",", " ")],
+            ["Paiements en espèces", f"{paiements_especes:,}".replace(",", " ")],
+            ["Paiements Mobile Money", f"{paiements_mobile_money:,}".replace(",", " ")]
+        ]
+
+        tableau_financier = Table(
+            donnees_financieres,
+            colWidths=[10 * cm, 6 * cm]
+        )
+
+        tableau_financier.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#123B68")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+                ("PADDING", (0, 0), (-1, -1), 6)
+            ])
+        )
+
+        elements.append(tableau_financier)
+        elements.append(Spacer(1, 18))
+
+        # Tableau récapitulatif des 12 mois.
+        elements.append(
+            Paragraph(
+                "RECAPITULATIF MENSUEL",
+                styles["Heading2"]
+            )
+        )
+
+        tableau_mensuel = Table(
+            donnees_mensuelles,
+            colWidths=[3 * cm, 3.2 * cm, 3.2 * cm, 3.2 * cm, 3.2 * cm]
+        )
+
+        tableau_mensuel.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#123B68")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
+                ("PADDING", (0, 0), (-1, -1), 5)
+            ])
+        )
+
+        elements.append(tableau_mensuel)
+        elements.append(Spacer(1, 18))
+
+        # Statistiques des tickets.
+        elements.append(
+            Paragraph(
+                "STATISTIQUES ANNUELLES DES TICKETS",
+                styles["Heading2"]
+            )
+        )
+
+        donnees_tickets = [
+            ["INDICATEUR", "NOMBRE"],
+            ["Total des tickets", str(nombre_tickets)],
+            ["Tickets payés", str(tickets_payes)],
+            ["Tickets en attente", str(tickets_en_attente)],
+            ["Tickets différés", str(tickets_differes)],
+            ["Tickets annulés", str(tickets_annules)],
+            ["Nombre de paiements", str(nombre_paiements)]
+        ]
+
+        tableau_tickets = Table(
+            donnees_tickets,
+            colWidths=[10 * cm, 6 * cm]
+        )
+
+        tableau_tickets.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#D99A00")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ALIGN", (1, 1), (-1, -1), "CENTER"),
+                ("PADDING", (0, 0), (-1, -1), 6)
+            ])
+        )
+
+        elements.append(tableau_tickets)
+
+        elements.append(Spacer(1, 20))
+
+        elements.append(
+            Paragraph(
+                "Document généré automatiquement par SiraSanté.",
+                styles["Italic"]
+            )
+        )
+
+        document.build(elements)
+
+        pdf = buffer.getvalue()
+        buffer.close()
+
+        response = HttpResponse(
+            pdf,
+            content_type="application/pdf"
+        )
+
+        response["Content-Disposition"] = (
+            f'attachment; filename="rapport_financier_annuel_{annee}.pdf"'
+        )
+
+        return response 
+   
+

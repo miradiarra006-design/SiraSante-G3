@@ -6,10 +6,10 @@ import '../widgets/app_shell.dart';
 import 'caisse/caisse_page.dart';
 import 'caisse/ticket_dialog.dart';
 import 'connexion_page.dart';
-import 'consultations/consultations_page.dart';
 import 'enregistrement_patient_page.dart';
 import 'gestion_utilisateurs_page.dart';
 import 'recherche_patient_page.dart';
+import 'rapports_page.dart';
 
 class TableauBordPage extends StatefulWidget {
   final UtilisateurService service;
@@ -37,82 +37,54 @@ class _TableauBordPageState extends State<TableauBordPage> {
   bool _erreurPatients = false;
 
   bool get _peutCreerTicket {
+    return widget.role.trim().toLowerCase() == "agent d'accueil";
+  }
+
+  bool get _peutEnregistrerPatient {
+    final role = widget.role.trim().toLowerCase();
+    return role == "agent d'accueil" || role == 'administrateur';
+  }
+
+  bool get _peutVerifierAssurance {
     final role = widget.role.trim().toLowerCase();
     return role == "agent d'accueil" ||
         role == 'caissier' ||
         role == 'administrateur';
   }
 
-  bool get _peutVerifierAssurance => _peutCreerTicket;
-
   bool get _estAdministrateur {
     final role = widget.role.trim().toLowerCase();
     return role == 'administrateur' || role == 'admin';
   }
 
-  bool get _inclureCaisse =>
-      _estAdministrateur || widget.role.trim().toLowerCase() == 'caissier';
+  bool get _inclureCaisse => widget.role.trim().toLowerCase() == 'caissier';
 
-  List<AppMenuItem> get _menuItems {
-    if (_estAdministrateur) {
-      return <AppMenuItem>[
-        menuAgent[0],
-        menuAgent[1],
-        const AppMenuItem('Caisse', Icons.point_of_sale_rounded),
-        menuAgent[2],
-        const AppMenuItem('Utilisateurs', Icons.manage_accounts_rounded),
-        menuAgent[3],
-        menuAgent[4],
-      ];
-    }
-
-    if (!_inclureCaisse) return menuAgent;
-
-    return <AppMenuItem>[
-      menuAgent[0],
-      menuAgent[1],
-      const AppMenuItem('Caisse', Icons.point_of_sale_rounded),
-      ...menuAgent.skip(2),
-    ];
-  }
+  List<AppMenuItem> get _menuItems => menuPourRole(widget.role);
 
   List<String> get _breadcrumbs {
     if (_estAdministrateur) {
-      return const <String>[
+      return const [
         'Accueil',
-        "Recherche d'un patient",
-        'Caisse',
-        'Consultations',
         'Gestion des utilisateurs',
         'Rapports',
         'Paramètres',
       ];
     }
 
-    if (!_inclureCaisse) {
-      return const <String>[
-        'Accueil',
-        "Recherche d'un patient",
-        'Consultations',
-        'Rapports',
-        'Paramètres',
-      ];
+    if (_inclureCaisse) {
+      return const ['Accueil', 'Patients', 'Caisse', 'Rapports', 'Paramètres'];
     }
 
-    return const <String>[
-      'Accueil',
-      "Recherche d'un patient",
-      'Caisse',
-      'Consultations',
-      'Rapports',
-      'Paramètres',
-    ];
+    return const ['Accueil', 'Patients'];
   }
 
   @override
   void initState() {
     super.initState();
-    _chargerPatients(initial: true);
+
+    if (!_estAdministrateur) {
+      _chargerPatients(initial: true);
+    }
   }
 
   Future<void> _chargerPatients({bool initial = false}) async {
@@ -145,21 +117,11 @@ class _TableauBordPageState extends State<TableauBordPage> {
   void _ouvrirPage(int index) {
     if (index < 0 || index >= _breadcrumbs.length) return;
 
-    if (_estAdministrateur && index == 4) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => GestionUtilisateursPage(
-            service: widget.service,
-            username: widget.username,
-            role: widget.role,
-          ),
-        ),
-      );
-      return;
-    }
-
     if (index == _pageActive) return;
-    setState(() => _pageActive = index);
+
+    setState(() {
+      _pageActive = index;
+    });
   }
 
   Future<void> _creerTicketDepuisAccueil() async {
@@ -189,7 +151,7 @@ class _TableauBordPageState extends State<TableauBordPage> {
           height: _patients.length < 6 ? _patients.length * 72.0 : 420,
           child: ListView.separated(
             itemCount: _patients.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final patient = _patients[index];
               final nom = '${patient['prenom'] ?? ''} ${patient['nom'] ?? ''}'
@@ -364,7 +326,8 @@ class _TableauBordPageState extends State<TableauBordPage> {
                       ),
                       SizedBox(height: 6),
                       Text(
-                        'CSCOM Benkadi — Gestion des patients et des consultations.',
+                        'CSCOM Benkadi — Gestion et suivi des patients.',
+
                         style: TextStyle(color: Colors.white70, fontSize: 13),
                       ),
                     ],
@@ -385,12 +348,6 @@ class _TableauBordPageState extends State<TableauBordPage> {
                 valeur: nombrePatients,
                 libelle: 'Patients enregistrés',
                 couleur: AppColors.bleuMoyen,
-              ),
-              _carteStatistique(
-                icone: Icons.medical_services,
-                valeur: '—',
-                libelle: 'Consultations du jour',
-                couleur: const Color(0xFF2E9E5B),
               ),
               _carteStatistique(
                 icone: Icons.event_available,
@@ -428,20 +385,22 @@ class _TableauBordPageState extends State<TableauBordPage> {
                   ),
                 ),
               ),
-              ElevatedButton.icon(
-                onPressed: _ouvrirEnregistrementPatient,
-                icon: const Icon(Icons.person_add_alt_1),
-                label: const Text('Enregistrer un patient'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.jaune,
-                  foregroundColor: AppColors.bleuFonce,
-                  elevation: 0,
-                  minimumSize: const Size(0, 46),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              if (_peutEnregistrerPatient)
+                ElevatedButton.icon(
+                  onPressed: _ouvrirEnregistrementPatient,
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: const Text('Enregistrer un patient'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.jaune,
+                    foregroundColor: AppColors.bleuFonce,
+                    elevation: 0,
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-              ),
+
               if (_peutCreerTicket)
                 OutlinedButton.icon(
                   onPressed: _creerTicketDepuisAccueil,
@@ -551,6 +510,122 @@ class _TableauBordPageState extends State<TableauBordPage> {
     );
   }
 
+  Widget _construireAccueilAdministrateur() {
+    final nom = widget.username.trim().isEmpty
+        ? 'Administrateur'
+        : widget.username.trim();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF143F6E), Color(0xFF0B2442)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Bienvenue dans l’administration',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'CSCOM Benkadi - Administration de SiraSanté.',
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          Text(
+            'Bonjour $nom',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: AppColors.texte,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          const Text(
+            'Depuis cet espace, vous pouvez administrer '
+            'les comptes utilisateurs de la plateforme.',
+            style: TextStyle(color: AppColors.texteSecondaire),
+          ),
+
+          const SizedBox(height: 24),
+
+          SizedBox(
+            width: 300,
+            child: Card(
+              color: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: AppColors.bordure),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _ouvrirPage(1),
+                child: const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.manage_accounts_rounded,
+                        size: 38,
+                        color: AppColors.bleu,
+                      ),
+                      SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Gestion des utilisateurs',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.texte,
+                              ),
+                            ),
+                            SizedBox(height: 5),
+                            Text(
+                              'Créer et gérer les comptes.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.texteSecondaire,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.arrow_forward_ios, size: 16),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _construirePageAttente(String titre, String description) {
     return Center(
       child: Padding(
@@ -586,31 +661,68 @@ class _TableauBordPageState extends State<TableauBordPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = <Widget>[
-      _construireAccueil(),
-      RecherchePatientPage(
-        key: _rechercheKey,
-        service: widget.service,
-        peutCreerTicket: _peutCreerTicket,
-        peutVerifierAssurance: _peutVerifierAssurance,
-        onNouveauPatient: _ouvrirEnregistrementPatient,
-      ),
-      if (_inclureCaisse) CaissePage(service: widget.service),
-      ConsultationsPage(service: widget.service),
-      if (_estAdministrateur)
-        _construirePageAttente(
-          'Gestion des utilisateurs',
-          'Ouvrez ce module depuis le menu pour gérer les comptes.',
+    late final List<Widget> pages;
+
+    if (_estAdministrateur) {
+      pages = [
+        _construireAccueilAdministrateur(),
+
+        GestionUtilisateursPage(
+          service: widget.service,
+          username: widget.username,
+          role: widget.role,
         ),
-      _construirePageAttente(
-        'Rapports',
-        'Le module des rapports sera disponible prochainement.',
-      ),
-      _construirePageAttente(
-        'Paramètres',
-        'Le module des paramètres sera disponible prochainement.',
-      ),
-    ];
+
+        RapportsPage(service: widget.service),
+
+        _construirePageAttente(
+          'Paramètres',
+          'Les paramètres de l’application seront disponibles prochainement.',
+        ),
+      ];
+    } else if (_inclureCaisse) {
+      pages = [
+        _construireAccueil(),
+
+        RecherchePatientPage(
+          key: _rechercheKey,
+          service: widget.service,
+          peutCreerTicket: _peutCreerTicket,
+          peutVerifierAssurance: _peutVerifierAssurance,
+          onNouveauPatient: _ouvrirEnregistrementPatient,
+          peutEnregistrerPatient: _peutEnregistrerPatient,
+        ),
+
+        CaissePage(service: widget.service),
+
+        RapportsPage(service: widget.service),
+
+        _construirePageAttente(
+          'Paramètres',
+          'Le module des paramètres sera disponible prochainement.',
+        ),
+      ];
+    } else {
+      pages = [
+        _construireAccueil(),
+
+        RecherchePatientPage(
+          key: _rechercheKey,
+          service: widget.service,
+          peutCreerTicket: _peutCreerTicket,
+          peutVerifierAssurance: _peutVerifierAssurance,
+          onNouveauPatient: _ouvrirEnregistrementPatient,
+          peutEnregistrerPatient: _peutEnregistrerPatient,
+        ),
+
+        RapportsPage(service: widget.service),
+
+        _construirePageAttente(
+          'Paramètres',
+          'Le module des paramètres sera disponible prochainement.',
+        ),
+      ];
+    }
 
     return AppShell(
       items: _menuItems,

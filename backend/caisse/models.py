@@ -283,9 +283,13 @@ class HistoriqueModification(models.Model):
             f"du {self.dateModification:%d/%m/%Y %H:%M}"
         )
 class RapportFinancier(models.Model):
-    """US18 : rapport financier mensuel."""
+    """US18 : rapports financiers mensuels et annuels."""
 
-    mois = models.PositiveSmallIntegerField()
+    mois = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True
+    )
+
     annee = models.PositiveSmallIntegerField()
 
     type = models.CharField(
@@ -301,4 +305,7 @@ class RapportFinancier(models.Model):
         ordering = ["-annee", "-mois", "-dateGeneration"]
 
     def __str__(self):
-        return f"Rapport financier {self.mois:02d}/{self.annee}"        
+        if self.mois is None:
+            return f"Rapport financier annuel {self.annee}"
+
+        return f"Rapport financier {self.mois:02d}/{self.annee}"

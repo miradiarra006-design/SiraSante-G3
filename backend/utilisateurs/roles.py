@@ -234,12 +234,10 @@ ACTIONS_PAR_ROLE = {
         ROLE_ADMIN,
     },
 
-    # US12 : l'agent d'accueil délivre le ticket, le caissier peut aussi le créer.
-    ACTION_CREER_TICKET: {
-        ROLE_ADMIN,
-        ROLE_AGENT_ACCUEIL,
-        ROLE_CAISSIER,
-    },
+    # US12 : seuls  l'agent d'accueil créent les tickets.
+ACTION_CREER_TICKET: {
+    ROLE_AGENT_ACCUEIL,
+},
 
     # US13 : seul le caissier encaisse un ticket.
     ACTION_ENCAISSER: {

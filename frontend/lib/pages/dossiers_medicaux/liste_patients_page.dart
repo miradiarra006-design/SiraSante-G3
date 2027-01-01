@@ -4,23 +4,23 @@ import '../../services/utilisateur_service.dart';
 import '../consultations/consultations_page.dart';
 import 'detail_dossier_page.dart';
 
+const Color _bleuFonce = Color(0xFF0B2442);
+const Color _bleu = Color(0xFF123B68);
+const Color _fond = Color(0xFFF4F8FC);
+const Color _bordure = Color(0xFFDCE5EF);
+const Color _texteSecondaire = Color(0xFF64748B);
+
 class ListePatientsPage extends StatefulWidget {
   final UtilisateurService service;
 
-  const ListePatientsPage({
-    super.key,
-    required this.service,
-  });
+  const ListePatientsPage({super.key, required this.service});
 
   @override
   State<ListePatientsPage> createState() => _ListePatientsPageState();
 }
 
 class _ListePatientsPageState extends State<ListePatientsPage> {
-  final TextEditingController rechercheController =
-      TextEditingController();
-
-  final Color vertMedical = const Color(0xFF087F5B);
+  final TextEditingController rechercheController = TextEditingController();
 
   List<Map<String, dynamic>> patients = [];
 
@@ -56,8 +56,6 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
                 : sexe == 'M'
                     ? 'Masculin'
                     : 'Non renseigné',
-            'age': patient['age'] ?? 'Non renseigné',
-            'telephone': patient['telephone'] ?? 'Non renseigné',
           };
         }).toList();
 
@@ -76,7 +74,14 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
   Future<void> _ouvrirConsultations() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => ConsultationsPage(service: widget.service),
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            backgroundColor: _bleuFonce,
+            foregroundColor: Colors.white,
+            title: const Text('Consultation'),
+          ),
+          body: ConsultationsPage(service: widget.service),
+        ),
       ),
     );
   }
@@ -84,20 +89,14 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
   List<Map<String, dynamic>> get patientsFiltres {
     final recherche = rechercheController.text.toLowerCase().trim();
 
-    if (recherche.isEmpty) {
-      return patients;
-    }
+    if (recherche.isEmpty) return patients;
 
     return patients.where((patient) {
       final nomComplet =
-          '${patient['prenom'] ?? ''} ${patient['nom'] ?? ''}'
-              .toLowerCase();
+          '${patient['prenom'] ?? ''} ${patient['nom'] ?? ''}'.toLowerCase();
+      final numero = patient['numero']?.toString().toLowerCase() ?? '';
 
-      final numero =
-          patient['numero']?.toString().toLowerCase() ?? '';
-
-      return nomComplet.contains(recherche) ||
-          numero.contains(recherche);
+      return nomComplet.contains(recherche) || numero.contains(recherche);
     }).toList();
   }
 
@@ -109,190 +108,74 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final contour = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: const BorderSide(color: _bordure),
+    );
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F6),
+      backgroundColor: _fond,
       body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: vertMedical,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(24),
-                  bottomRight: Radius.circular(24),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 16,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.local_hospital,
-                        color: Colors.white,
-                        size: 32,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'SiraSanté',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 25),
                   const Text(
-                    'Dossiers médicaux',
+                    'Patients - Dossiers médicaux',
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 25,
+                      fontSize: 23,
                       fontWeight: FontWeight.bold,
+                      color: _bleuFonce,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Rechercher et consulter les dossiers des patients',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _bleuFonce,
+                    ),
                     onPressed: _ouvrirConsultations,
-                    icon: const Icon(Icons.medical_services_outlined),
+                    icon: const Icon(Icons.add, size: 18),
                     label: const Text('Nouvelle consultation'),
                   ),
                 ],
               ),
-            ),
-
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 25,
-                            backgroundColor: const Color(0xFFE0F2EA),
-                            child: Icon(
-                              Icons.people_alt_outlined,
-                              color: vertMedical,
-                              size: 27,
-                            ),
-                          ),
-                          const SizedBox(width: 15),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Patients enregistrés',
-                                style: TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${patients.length}',
-                                style: TextStyle(
-                                  color: vertMedical,
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 25),
-
-                    const Text(
-                      'Rechercher un patient',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    TextField(
-                      controller: rechercheController,
-                      onChanged: (value) {
-                        setState(() {});
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Nom ou numéro de dossier...',
-                        prefixIcon: Icon(
-                          Icons.search,
-                          color: vertMedical,
-                        ),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            rechercheController.clear();
-                            setState(() {});
-                          },
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Liste des patients',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          '${patientsFiltres.length} résultat(s)',
-                          style: TextStyle(
-                            color: vertMedical,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Expanded(
-                      child: construireListe(),
-                    ),
-                  ],
+              const SizedBox(height: 18),
+              TextField(
+                controller: rechercheController,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Nom ou numéro de dossier...',
+                  prefixIcon: const Icon(Icons.search, color: _bleu),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(rechercheController.clear),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: contour,
+                  enabledBorder: contour,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              Text(
+                chargement || erreur != null
+                    ? 'Liste des patients'
+                    : 'Liste des patients (${patientsFiltres.length})',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: _bleuFonce,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(child: construireListe()),
+            ],
+          ),
         ),
       ),
     );
@@ -300,11 +183,7 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
   Widget construireListe() {
     if (chargement) {
-      return Center(
-        child: CircularProgressIndicator(
-          color: vertMedical,
-        ),
-      );
+      return const Center(child: CircularProgressIndicator(color: _bleu));
     }
 
     if (erreur != null) {
@@ -312,15 +191,11 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.error_outline,
-              size: 50,
-              color: Colors.red,
-            ),
+            const Icon(Icons.error_outline, size: 50, color: Colors.red),
             const SizedBox(height: 12),
             const Text('Impossible de charger les patients.'),
             const SizedBox(height: 12),
-            ElevatedButton.icon(
+            OutlinedButton.icon(
               onPressed: chargerPatients,
               icon: const Icon(Icons.refresh),
               label: const Text('Réessayer'),
@@ -332,20 +207,9 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
     if (patientsFiltres.isEmpty) {
       return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.search_off,
-              size: 55,
-              color: Colors.grey,
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Aucun patient trouvé.',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
+        child: Text(
+          'Aucun patient trouvé.',
+          style: TextStyle(color: _texteSecondaire),
         ),
       );
     }
@@ -354,14 +218,10 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
       onRefresh: chargerPatients,
       child: ListView.builder(
         itemCount: patientsFiltres.length,
-        itemBuilder: (context, index) {
-          final patient = patientsFiltres[index];
-
-          return CartePatient(
-            patient: patient,
-            vertMedical: vertMedical,
-          );
-        },
+        itemBuilder: (context, index) => CartePatient(
+          patient: patientsFiltres[index],
+          service: widget.service,
+        ),
       ),
     );
   }
@@ -369,162 +229,70 @@ class _ListePatientsPageState extends State<ListePatientsPage> {
 
 class CartePatient extends StatelessWidget {
   final Map<String, dynamic> patient;
-  final Color vertMedical;
+  final UtilisateurService service;
 
   const CartePatient({
     super.key,
     required this.patient,
-    required this.vertMedical,
+    required this.service,
   });
 
-  String _dateDerniereConsultation(Object? valeur) {
-    final date = DateTime.tryParse(valeur?.toString() ?? '');
+  String _derniereConsultation() {
+    final date = DateTime.tryParse(
+      patient['date_derniere_consultation']?.toString() ?? '',
+    )?.toLocal();
+
     if (date == null) return 'Aucune consultation enregistrée';
 
-    final locale = date.toLocal();
-    final jour = locale.day.toString().padLeft(2, '0');
-    final mois = locale.month.toString().padLeft(2, '0');
-    return 'Dernière consultation : $jour/$mois/${locale.year}';
+    final jour = date.day.toString().padLeft(2, '0');
+    final mois = date.month.toString().padLeft(2, '0');
+
+    return 'Dernière consultation : $jour/$mois/${date.year}';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: const Color(0xFFE8EEEA),
-        ),
+    final details = [
+      patient['numero']?.toString() ?? '',
+      patient['sexe']?.toString() ?? '',
+      if (patient['age'] != null) '${patient['age']} ans',
+      patient['telephone']?.toString() ?? '',
+    ].where((texte) => texte.isNotEmpty).join('  ·  ');
+
+    return Card(
+      color: Colors.white,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: _bordure),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 23,
-                backgroundColor: const Color(0xFFE0F2EA),
-                child: Icon(
-                  Icons.person_outline,
-                  color: vertMedical,
-                  size: 27,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${patient['prenom'] ?? ''} ${patient['nom'] ?? ''}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      patient['numero']?.toString() ?? '',
-                      style: TextStyle(
-                        color: vertMedical,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(14),
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFE5F1FC),
+          child: Icon(Icons.person_outline, color: _bleu),
+        ),
+        title: Text(
+          '${patient['nom'] ?? ''} ${patient['prenom'] ?? ''}'.trim(),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: _bleuFonce,
           ),
-
-          const Divider(height: 25),
-
-          Row(
-            children: [
-              const Icon(
-                Icons.calendar_month_outlined,
-                size: 17,
-                color: Colors.grey,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  _dateDerniereConsultation(
-                    patient['date_derniere_consultation'],
-                  ),
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          Row(
-            children: [
-              const Icon(
-                Icons.cake_outlined,
-                size: 17,
-                color: Colors.grey,
-              ),
-              const SizedBox(width: 7),
-              Text('${patient['age']} ans'),
-              const SizedBox(width: 20),
-              const Icon(
-                Icons.person_outline,
-                size: 17,
-                color: Colors.grey,
-              ),
-              const SizedBox(width: 7),
-              Text(patient['sexe']?.toString() ?? ''),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          Row(
-            children: [
-              const Icon(
-                Icons.phone_outlined,
-                size: 17,
-                color: Colors.grey,
-              ),
-              const SizedBox(width: 7),
-              Text(patient['telephone']?.toString() ?? ''),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => DetailDossierPage(
-                      patient: patient,
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.folder_open_outlined),
-              label: const Text('Consulter le dossier'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: vertMedical,
-                side: BorderSide(color: vertMedical),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
+        ),
+        subtitle: Text('$details\n${_derniereConsultation()}'),
+        trailing: const Icon(Icons.chevron_right, color: _bleu),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => DetailDossierPage(
+                patient: patient,
+                service: service,
               ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

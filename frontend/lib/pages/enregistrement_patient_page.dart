@@ -777,6 +777,7 @@ class _EnregistrerPatientPageState extends State<EnregistrerPatientPage> {
     return AppShell(
       username: widget.username,
       role: widget.role,
+      items: menuPourRole(widget.role),
       activeIndex: 1,
       breadcrumb: "Enregistrement d'un patient",
       onMenuSelected: (index) {

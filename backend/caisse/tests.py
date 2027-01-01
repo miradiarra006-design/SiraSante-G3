@@ -170,7 +170,7 @@ class TicketTests(APITestCase):
     def test_roles_autorises(self):
 
         for role, attendu in [
-            ("Caissier", 201),
+            ("Caissier", 403),
             ("Infirmier", 403),
             ("Pharmacien", 403)
         ]:
@@ -200,12 +200,12 @@ class PaiementTests(APITestCase):
     def setUp(self):
 
         self.caissier = creer_utilisateur("Caissier")
+        self.accueil = creer_utilisateur("Agent d'accueil")
 
         self.client.force_authenticate(self.caissier)
 
         self.patient = creer_patient()
 
-        # Une session ouverte est nécessaire pour les paiements en espèces.
         self.session = SessionCaisse.objects.create(
             dateOuverture=__import__("django").utils.timezone.now(),
             soldeInitial=50000,
@@ -217,19 +217,30 @@ class PaiementTests(APITestCase):
 
     def ticket(self):
 
-        return self.client.post(
+        self.client.force_authenticate(self.accueil)
+
+        reponse = self.client.post(
             "/api/tickets/",
             {
                 "patient": self.patient.pk,
                 "service": "CONSULTATION"
             },
             format="json"
-        ).data
+        )
+
+        self.assertEqual(
+            reponse.status_code,
+            201,
+            f"Échec de création du ticket : {reponse.data}"
+        )
+
+        self.client.force_authenticate(self.caissier)
+
+        return reponse.data
 
     def payer(self, ticket, **corps):
 
         corps.setdefault("montant", 1000)
-
         corps.setdefault("mode", "ESPECES")
 
         return self.client.post(
@@ -243,7 +254,6 @@ class PaiementTests(APITestCase):
         r = self.payer(self.ticket())
 
         self.assertEqual(r.status_code, 201)
-
         self.assertEqual(r.data["statut"], "PAYE")
 
         self.assertEqual(
@@ -254,7 +264,6 @@ class PaiementTests(APITestCase):
         self.session.refresh_from_db()
 
         self.assertEqual(self.session.totalEntrees, 1000)
-
         self.assertEqual(self.session.soldeFinalTheorique, 51000)
 
     def test_paiement_cree_entree_automatique(self):
@@ -268,7 +277,6 @@ class PaiementTests(APITestCase):
         )
 
         self.assertEqual(mouvement.montant, 1000)
-
         self.assertIsNotNone(mouvement.paiement)
 
     def test_paiement_trace_dans_le_journal(self):
@@ -297,23 +305,14 @@ class PaiementTests(APITestCase):
 
         ticket = self.ticket()
 
-        self.assertEqual(
-            self.payer(ticket).status_code,
-            201
-        )
-
-        self.assertEqual(
-            self.payer(ticket).status_code,
-            400
-        )
+        self.assertEqual(self.payer(ticket).status_code, 201)
+        self.assertEqual(self.payer(ticket).status_code, 400)
 
     def test_seul_le_caissier_encaisse(self):
 
         ticket = self.ticket()
 
-        self.client.force_authenticate(
-            creer_utilisateur("Agent d'accueil")
-        )
+        self.client.force_authenticate(self.accueil)
 
         self.assertEqual(
             self.payer(ticket).status_code,
@@ -334,7 +333,6 @@ class PaiementTests(APITestCase):
     def test_reference_mobile_money_unique_rg08_quand_active(self):
 
         t1 = self.ticket()
-
         t2 = self.ticket()
 
         corps = {
@@ -355,14 +353,11 @@ class PaiementTests(APITestCase):
     def test_paiement_especes_refuse_si_caisse_fermee(self):
 
         self.session.statut = SessionCaisse.Statut.FERMEE
-
         self.session.save()
 
         r = self.payer(self.ticket())
 
         self.assertEqual(r.status_code, 404)
-
-
 class SessionCaisseTests(APITestCase):
 
     def setUp(self):
@@ -868,7 +863,7 @@ class US17ModificationTests(APITestCase):
 
     def setUp(self):
         self.caissier = creer_utilisateur("Caissier")
-        self.client.force_authenticate(self.caissier)
+        self.accueil = creer_utilisateur("Agent d'accueil")
 
         self.patient = creer_patient()
 
@@ -881,6 +876,9 @@ class US17ModificationTests(APITestCase):
             statut=SessionCaisse.Statut.OUVERTE
         )
 
+        # L'agent d'accueil crée le ticket.
+        self.client.force_authenticate(self.accueil)
+
         response = self.client.post(
             "/api/tickets/",
             {
@@ -890,9 +888,16 @@ class US17ModificationTests(APITestCase):
             format="json"
         )
 
-        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.status_code,
+            201,
+            getattr(response, "data", response.content)
+        )
 
         self.ticket_id = response.data["id"]
+
+        # Le caissier effectue ensuite les opérations de caisse.
+        self.client.force_authenticate(self.caissier)
 
     def modifier_ticket(self, service="CPN"):
         return self.client.patch(
@@ -1217,7 +1222,7 @@ class US17ModificationTests(APITestCase):
 
     def test_modification_ticket_par_agent_accueil_refuse(self):
 
-        agent = creer_utilisateur("Agent d'accueil")
+        agent = creer_utilisateur("Agent d'accueil", nom="test_refus")
 
         self.client.force_authenticate(agent)
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../services/utilisateur_service.dart';
 import '../services/activite_service.dart';
 import '../widgets/app_shell.dart';
@@ -12,6 +13,7 @@ import 'caisse/ticket_dialog.dart';
 class RecherchePatientPage extends StatefulWidget {
   final UtilisateurService service;
   final VoidCallback onNouveauPatient;
+  final bool peutEnregistrerPatient;
 
   /// Vrai pour les rôles autorisés à créer un ticket (US12).
   final bool peutCreerTicket;
@@ -25,6 +27,7 @@ class RecherchePatientPage extends StatefulWidget {
     required this.onNouveauPatient,
     this.peutCreerTicket = false,
     this.peutVerifierAssurance = false,
+    this.peutEnregistrerPatient = false,
   });
 
   @override
@@ -85,8 +88,7 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
 
       setState(() {
         _chargement = false;
-        _erreur =
-            'Impossible de charger les patients. Vérifiez la connexion puis réessayez.';
+        _erreur = 'Impossible de charger les patients. Vérifiez la connexion puis réessayez.';
       });
     }
   }
@@ -104,8 +106,9 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
           .toString()
           .toLowerCase()
           .replaceAll(RegExp(r'\s+'), '');
-      final dossier =
-          (patient['numero_dossier'] ?? '').toString().toLowerCase();
+      final dossier = (patient['numero_dossier'] ?? '')
+          .toString()
+          .toLowerCase();
       final nomComplet = '$prenom $nom';
       final nomCompletInverse = '$nom $prenom';
 
@@ -155,9 +158,10 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
     final prenom = (patient['prenom'] ?? '').toString().trim();
     final nom = (patient['nom'] ?? '').toString().trim();
     final dossier = (patient['numero_dossier'] ?? '').toString().trim();
-    final nomComplet = [prenom, nom]
-        .where((element) => element.isNotEmpty)
-        .join(' ');
+    final nomComplet = [
+      prenom,
+      nom,
+    ].where((element) => element.isNotEmpty).join(' ');
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -233,8 +237,10 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
               ),
               const SizedBox(height: 14),
               _construireTableau(liste),
-              const SizedBox(height: 24),
-              _construireEncadreNouveauPatient(),
+              if (widget.peutEnregistrerPatient) ...[
+                const SizedBox(height: 24),
+                _construireEncadreNouveauPatient(),
+              ],
             ],
           ),
         );
@@ -275,20 +281,13 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: AppColors.bleuMoyen,
-            width: 1.6,
-          ),
+          borderSide: const BorderSide(color: AppColors.bleuMoyen, width: 1.6),
         ),
       ),
     );
   }
 
-  Widget _construireOnglet(
-    String titre,
-    bool actif,
-    VoidCallback onTap,
-  ) {
+  Widget _construireOnglet(String titre, bool actif, VoidCallback onTap) {
     return Material(
       color: actif ? AppColors.bleu : Colors.white,
       shape: RoundedRectangleBorder(
@@ -301,10 +300,7 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
           child: Text(
             titre,
             style: TextStyle(
@@ -343,9 +339,7 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                 return SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: contraintes.maxWidth,
-                    ),
+                    constraints: BoxConstraints(minWidth: contraintes.maxWidth),
                     child: DataTable(
                       headingRowColor: WidgetStateProperty.all(
                         const Color(0xFFF3F6FA),
@@ -414,17 +408,17 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                                     ),
                                     child: const Text('Sélectionner'),
                                   ),
-                                    if (widget.peutVerifierAssurance) ...[
-                                      const SizedBox(width: 8),
-                                      OutlinedButton(
-                                        onPressed: () => verifierAssurancePour(
-                                          context,
-                                          ActiviteService(widget.service),
-                                          patient,
-                                        ),
-                                        child: const Text('Assurance'),
+                                  if (widget.peutVerifierAssurance) ...[
+                                    const SizedBox(width: 8),
+                                    OutlinedButton(
+                                      onPressed: () => verifierAssurancePour(
+                                        context,
+                                        ActiviteService(widget.service),
+                                        patient,
                                       ),
-                                    ],
+                                      child: const Text('Assurance'),
+                                    ),
+                                  ],
                                   if (widget.peutCreerTicket) ...[
                                     const SizedBox(width: 8),
                                     FilledButton(
@@ -471,6 +465,9 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                   ],
                 ),
               ),
+
+            if (!_chargement && liste.isEmpty && widget.peutEnregistrerPatient)
+              _construireEncadreNouveauPatient(),
           ],
         ],
       ),
@@ -545,8 +542,7 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
                         ),
                       ),
                       TextSpan(
-                        text:
-                            'Cliquez sur le bouton ci-dessous pour enregistrer un nouveau patient.',
+                        text: 'Cliquez sur le bouton ci-dessous pour enregistrer un nouveau patient.',
                         style: TextStyle(
                           color: AppColors.texte,
                           fontSize: 14.5,
@@ -566,10 +562,7 @@ class RecherchePatientPageState extends State<RecherchePatientPage> {
               icon: const Icon(Icons.add_rounded),
               label: const Text(
                 'Nouveau patient',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.bleu,

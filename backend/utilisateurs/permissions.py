@@ -13,6 +13,8 @@ from .roles import (
     ROLE_MEDECIN,
     a_la_permission,
     a_le_module,
+    ROLE_CAISSIER,
+    ROLE_AGENT_ACCUEIL,
 )
 
 
@@ -50,6 +52,26 @@ class PeutConsulterListePatients(PermissionAction):
 
     action = ACTION_RECHERCHER_PATIENT
     message = "Vous n'avez pas l'autorisation de consulter la liste des patients."
+
+class PeutConsulterTickets(BasePermission):
+    """Autorise la consultation des tickets aux rôles concernés."""
+
+    message = "Vous n'avez pas l'autorisation de consulter les tickets."
+
+    def has_permission(self, request, view):
+        return (
+            request.user.is_authenticated
+            and (
+                request.user.groups.filter(
+                    name__in=[
+                        ROLE_MEDECIN,
+                        ROLE_CAISSIER,
+                        ROLE_AGENT_ACCUEIL,
+                    ]
+                ).exists()
+                or request.user.is_superuser
+            )
+        )
 
 
 class PeutConsulterDossierMedical(PermissionAction):

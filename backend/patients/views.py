@@ -78,16 +78,10 @@ class ConsulterDossierMedicalView(generics.RetrieveAPIView):
 
 
 # ==========================================
-# RECHERCHE PATIENT PAR TELEPHONE — US03
+# RECHERCHE DES PATIENTS — US03
 # ==========================================
 
 class RechercherPatientView(generics.ListAPIView):
-    """
-    Recherche d'un patient par téléphone.
-
-    Tous les rôles disposent du module Patients ; le backend vérifie
-    néanmoins le droit à chaque appel.
-    """
 
     serializer_class = PatientSerializer
 
@@ -97,13 +91,23 @@ class RechercherPatientView(generics.ListAPIView):
     ]
 
     def get_queryset(self):
-        telephone = self.request.query_params.get(
-            'telephone', ''
+        recherche = self.request.query_params.get(
+            'q', ''
         ).strip()
 
-        if not telephone:
+        if not recherche:
             return Patient.objects.none()
 
-        return Patient.objects.filter(
-            telephone=telephone
-        )
+        termes = recherche.split()
+        queryset = Patient.objects.all()
+
+        for terme in termes:
+            queryset = queryset.filter(
+                Q(nom__icontains=terme)
+                | Q(prenom__icontains=terme)
+                | Q(telephone__icontains=terme)
+                | Q(autre_contact__icontains=terme)
+                | Q(numero_dossier__icontains=terme)
+            )
+
+        return queryset.order_by('nom', 'prenom')

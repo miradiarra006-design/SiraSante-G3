@@ -374,6 +374,9 @@ class RapportFinancierSerializer(serializers.ModelSerializer):
         ]
 
     def validate_mois(self, value):
+        if value is None:
+            return value
+
         if value < 1 or value > 12:
             raise serializers.ValidationError(
                 "Le mois doit être compris entre 1 et 12."
@@ -387,4 +390,4 @@ class RapportFinancierSerializer(serializers.ModelSerializer):
                 "L'année doit être comprise entre 2000 et 2100."
             )
 
-        return value    
+        return value

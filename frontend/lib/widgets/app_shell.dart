@@ -26,10 +26,33 @@ class AppMenuItem {
 const List<AppMenuItem> menuAgent = <AppMenuItem>[
   AppMenuItem('Accueil', Icons.home_rounded),
   AppMenuItem('Patients', Icons.people_alt_rounded),
-  AppMenuItem('Consultations', Icons.medical_services),
-  AppMenuItem('Rapports', Icons.assignment),
-  AppMenuItem('Paramètres', Icons.settings),
 ];
+
+/// Menu de navigation correspondant au rôle connecté.
+List<AppMenuItem> menuPourRole(String role) {
+  final roleNormalise = role.trim().toLowerCase();
+
+  if (roleNormalise == 'administrateur' || roleNormalise == 'admin') {
+    return const <AppMenuItem>[
+      AppMenuItem('Accueil', Icons.home_rounded),
+      AppMenuItem('Utilisateurs', Icons.manage_accounts_rounded),
+      AppMenuItem('Rapports', Icons.bar_chart_rounded),
+      AppMenuItem('Paramètres', Icons.settings_rounded),
+    ];
+  }
+
+  if (roleNormalise == 'caissier') {
+    return const <AppMenuItem>[
+      AppMenuItem('Accueil', Icons.home_rounded),
+      AppMenuItem('Patients', Icons.people_alt_rounded),
+      AppMenuItem('Caisse', Icons.point_of_sale_rounded),
+      AppMenuItem('Rapports', Icons.bar_chart_rounded),
+      AppMenuItem('Paramètres', Icons.settings_rounded),
+    ];
+  }
+
+  return menuAgent;
+}
 
 /// Logo SiraSanté : un cœur entourant deux silhouettes.
 class SiraSanteLogo extends StatelessWidget {
@@ -222,7 +245,9 @@ class _BarreLaterale extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nomAffiche = username.trim().isEmpty ? 'Utilisateur' : username.trim();
+    final nomAffiche = username.trim().isEmpty
+        ? 'Utilisateur'
+        : username.trim();
     final initiale = nomAffiche.substring(0, 1).toUpperCase();
 
     return Container(
@@ -260,10 +285,7 @@ class _BarreLaterale extends StatelessWidget {
                         ),
                         Text(
                           'CSCOM Benkadi',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                       ],
                     ),

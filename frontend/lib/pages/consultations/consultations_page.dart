@@ -11,14 +11,26 @@ import '../../services/uuid_local.dart';
 class ConsultationsPage extends StatefulWidget {
   final UtilisateurService service;
 
-  const ConsultationsPage({super.key, required this.service});
+  /// Patient déjà choisi, quand on vient de sa fiche.
+  final Map<String, String>? patientInitial;
+
+  const ConsultationsPage({
+    super.key,
+    required this.service,
+    this.patientInitial,
+  });
 
   @override
   State<ConsultationsPage> createState() => _ConsultationsPageState();
 }
 
 class _ConsultationsPageState extends State<ConsultationsPage> {
+  static const Color bleuFonce = Color(0xFF0B2442);
   static const Color bleu = Color(0xFF123B68);
+  static const Color fond = Color(0xFFF4F8FC);
+  static const Color bordure = Color(0xFFDCE5EF);
+  static const Color texteSecondaire = Color(0xFF64748B);
+  static const Color vert = Color(0xFF26966B);
 
   late final ActiviteService api = ActiviteService(widget.service);
 
@@ -52,6 +64,10 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
   void initState() {
     super.initState();
     actualiserFileAttente(synchroniserAuto: true);
+
+    if (widget.patientInitial != null) {
+      choisirPatient(widget.patientInitial!);
+    }
   }
 
   @override
@@ -97,6 +113,7 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
       erreur = null;
       succes = null;
       patient = null;
+      historique = [];
     });
 
     try {
@@ -142,14 +159,25 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
 
   Future<void> choisirPatient(Map<String, String> choisi) async {
     setState(() {
+      // La saisie et l'historique d'un autre patient ne doivent pas rester.
+      viderFormulaire();
+      historique = [];
       patient = choisi;
       erreur = null;
       succes = null;
-      dateReelle = DateTime.now();
-      datePrevue = null;
     });
 
     await chargerHistorique();
+  }
+
+  void annulerSaisie() {
+    setState(() {
+      viderFormulaire();
+      patient = null;
+      historique = [];
+      erreur = null;
+      succes = null;
+    });
   }
 
   Future<void> chargerHistorique() async {
@@ -160,7 +188,8 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     try {
       final liste = await api.listerConsultations(id);
 
-      if (!mounted) return;
+      // Ignore la réponse si le patient a changé entre-temps.
+      if (!mounted || int.tryParse(patient?['id'] ?? '') != id) return;
 
       setState(() => historique = liste);
     } on ErreurActivite {
@@ -183,7 +212,7 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
       initialTime: TimeOfDay.fromDateTime(dateReelle),
     );
 
-    if (heure == null) return;
+    if (heure == null || !mounted) return;
 
     setState(() {
       dateReelle = DateTime(
@@ -206,7 +235,7 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
       lastDate: maintenant.add(const Duration(days: 90)),
     );
 
-    if (jour != null) setState(() => datePrevue = jour);
+    if (jour != null && mounted) setState(() => datePrevue = jour);
   }
 
   void viderFormulaire() {
@@ -224,7 +253,9 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     if (id == null) return;
 
     if (ticket.text.trim().isEmpty || motif.text.trim().isEmpty) {
-      setState(() => erreur = 'Le numéro de ticket et le motif sont obligatoires.');
+      setState(
+        () => erreur = 'Le numéro de ticket et le motif sont obligatoires.',
+      );
       return;
     }
 
@@ -308,7 +339,8 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
   String _detail(dynamic detail) {
     if (detail is Map) {
       return detail.entries
-          .map((e) => '${e.key} : ${e.value is List ? (e.value as List).join(' ') : e.value}')
+          .map((e) =>
+              '${e.key} : ${e.value is List ? (e.value as List).join(' ') : e.value}')
           .join(' ; ');
     }
 
@@ -322,7 +354,7 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
 
     final file = await stockage.fileAttente();
 
-    if (file.isEmpty) return;
+    if (file.isEmpty || !mounted) return;
 
     setState(() {
       synchronisation = true;
@@ -409,6 +441,153 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     await actualiserFileAttente();
   }
 
+  Future<void> valider(Map<String, dynamic> consultation) async {
+    try {
+      await api.validerConsultation(consultation['id'] as int);
+
+      if (!mounted) return;
+
+      await chargerHistorique();
+    } on ErreurActivite catch (e) {
+      if (!mounted) return;
+
+      setState(() => erreur = e.message);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Interface
+  // ---------------------------------------------------------------------------
+
+  BoxDecoration _decorationCarte() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: bordure),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0F0B2442),
+          blurRadius: 8,
+          offset: Offset(0, 2),
+        ),
+      ],
+    );
+  }
+
+  Widget _carte(String titre, List<Widget> contenu) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: _decorationCarte(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            titre,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: bleuFonce,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ...contenu,
+        ],
+      ),
+    );
+  }
+
+  Widget _libelle(String texte) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Text(
+        texte,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: bleuFonce,
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _decorationChamp({String? hint, IconData? icone}) {
+    final contour = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: const BorderSide(color: bordure),
+    );
+
+    return InputDecoration(
+      isDense: true,
+      hintText: hint,
+      prefixIcon: icone == null ? null : Icon(icone, size: 20),
+      border: contour,
+      enabledBorder: contour,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 12,
+      ),
+    );
+  }
+
+  ButtonStyle _stylePrincipal() {
+    return FilledButton.styleFrom(
+      backgroundColor: bleuFonce,
+      foregroundColor: Colors.white,
+      minimumSize: const Size(0, 44),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      ),
+    );
+  }
+
+  ButtonStyle _styleSecondaire() {
+    return OutlinedButton.styleFrom(
+      foregroundColor: bleuFonce,
+      side: const BorderSide(color: bordure),
+      minimumSize: const Size(0, 44),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      ),
+    );
+  }
+
+  Widget _champ(TextEditingController c, String libelle, {int lignes = 1}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _libelle(libelle),
+          TextField(
+            controller: c,
+            maxLines: lignes,
+            decoration: _decorationChamp(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _message(String texte, Color couleur, IconData icone) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: couleur.withAlpha(20),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        children: [
+          Icon(icone, color: couleur, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(texte, style: TextStyle(color: couleur))),
+        ],
+      ),
+    );
+  }
+
   Widget _bandeauHorsLigne() {
     if (enAttente == 0 && !horsLigne && problemes.isEmpty) {
       return const SizedBox.shrink();
@@ -440,6 +619,7 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
                   ),
                 ),
                 FilledButton(
+                  style: _stylePrincipal(),
                   onPressed: synchronisation ? null : () => synchroniser(),
                   child: Text(synchronisation ? 'Envoi...' : 'Synchroniser'),
                 ),
@@ -460,172 +640,293 @@ class _ConsultationsPageState extends State<ConsultationsPage> {
     );
   }
 
-  Future<void> valider(Map<String, dynamic> consultation) async {
-    try {
-      await api.validerConsultation(consultation['id'] as int);
-
-      if (!mounted) return;
-
-      await chargerHistorique();
-    } on ErreurActivite catch (e) {
-      if (!mounted) return;
-
-      setState(() => erreur = e.message);
-    }
+  Widget _recherche() {
+    return _carte('Rechercher un patient', [
+      _libelle('Téléphone du patient'),
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: telephone,
+              keyboardType: TextInputType.phone,
+              decoration: _decorationChamp(
+                hint: 'Numéro à 8 chiffres',
+                icone: Icons.search,
+              ),
+              onSubmitted: (_) => chercherPatient(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            style: _stylePrincipal(),
+            onPressed: recherche || envoi ? null : chercherPatient,
+            child: Text(recherche ? 'Recherche...' : 'Rechercher'),
+          ),
+        ],
+      ),
+      if (patient == null)
+        for (final p in resultats) ...[
+          const Divider(color: bordure, height: 24),
+          Row(
+            children: [
+              const CircleAvatar(
+                backgroundColor: fond,
+                child: Icon(Icons.person_outline, color: bleu),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${p['prenom'] ?? ''} ${p['nom'] ?? ''}'.trim(),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: bleuFonce,
+                      ),
+                    ),
+                    Text(
+                      '${p['numero_dossier'] ?? ''} · ${p['telephone'] ?? ''}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: texteSecondaire,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton(
+                style: _styleSecondaire(),
+                onPressed: () => choisirPatient(p),
+                child: const Text('Consulter'),
+              ),
+            ],
+          ),
+        ],
+    ]);
   }
 
-  Widget _champ(TextEditingController c, String libelle, {int lignes = 1}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: c,
-        maxLines: lignes,
-        decoration: InputDecoration(labelText: libelle),
-      ),
+  Widget _boutonDate(IconData icone, String texte, VoidCallback action) {
+    return OutlinedButton.icon(
+      style: _styleSecondaire(),
+      onPressed: envoi ? null : action,
+      icon: Icon(icone, size: 18),
+      label: Text(texte),
     );
   }
 
   Widget _formulaire() {
     final nom = '${patient!['prenom'] ?? ''} ${patient!['nom'] ?? ''}'.trim();
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
+    return _carte('Détails de la consultation', [
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: fond,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: bordure),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               nom,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: bleuFonce,
+              ),
             ),
-            Text('Dossier ${patient!['numero_dossier'] ?? ''}'),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: choisirDateReelle,
-                  icon: const Icon(Icons.access_time),
-                  label: Text('Date réelle : ${formaterDateHeure(dateReelle)}'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: choisirDatePrevue,
-                  icon: const Icon(Icons.event),
-                  label: Text(
-                    datePrevue == null
-                        ? 'Date prévue (facultative)'
-                        : 'Date prévue : ${formaterDate(datePrevue!)}',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _champ(ticket, 'N° du ticket payé (ex. T-20261214-00001)'),
-            _champ(motif, 'Motif de la consultation'),
-            _champ(constantes, 'Constantes (température, tension, poids...)', lignes: 2),
-            _champ(diagnostic, 'Diagnostic', lignes: 2),
-            FilledButton(
-              onPressed: envoi ? null : enregistrer,
-              child: Text(envoi ? 'Enregistrement...' : 'Enregistrer la consultation'),
+            Text(
+              'Dossier ${patient!['numero_dossier'] ?? ''}',
+              style: const TextStyle(color: texteSecondaire),
             ),
           ],
         ),
+      ),
+      const SizedBox(height: 16),
+      Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          _boutonDate(
+            Icons.access_time,
+            'Date réelle : ${formaterDateHeure(dateReelle)}',
+            choisirDateReelle,
+          ),
+          _boutonDate(
+            Icons.event,
+            datePrevue == null
+                ? 'Date prévue (facultative)'
+                : 'Date prévue : ${formaterDate(datePrevue!)}',
+            choisirDatePrevue,
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      _champ(ticket, 'N° du ticket payé'),
+      _champ(motif, 'Motif de la consultation'),
+      _champ(
+        constantes,
+        'Constantes (température, tension, poids...)',
+        lignes: 2,
+      ),
+      _champ(diagnostic, 'Diagnostic', lignes: 3),
+      const Divider(color: bordure),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          OutlinedButton(
+            style: _styleSecondaire(),
+            onPressed: envoi ? null : annulerSaisie,
+            child: const Text('Annuler'),
+          ),
+          const Spacer(),
+          FilledButton(
+            style: _stylePrincipal(),
+            onPressed: envoi ? null : enregistrer,
+            child: Text(
+              envoi ? 'Enregistrement...' : 'Enregistrer la consultation',
+            ),
+          ),
+        ],
+      ),
+    ]);
+  }
+
+  Widget _ligneHistorique(
+    Widget date,
+    Widget motifConsultation,
+    Widget statut,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(flex: 3, child: date),
+          const SizedBox(width: 8),
+          Expanded(flex: 4, child: motifConsultation),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 3,
+            child: Align(alignment: Alignment.centerRight, child: statut),
+          ),
+        ],
       ),
     );
   }
 
   Widget _historique() {
-    if (historique.isEmpty) return const SizedBox.shrink();
+    const styleEnTete = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.bold,
+      color: bleuFonce,
+    );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 20),
-        const Text(
-          'Consultations du patient',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+    return _carte('Consultations du patient', [
+      Container(
+        color: fond,
+        child: _ligneHistorique(
+          const Text('Date', style: styleEnTete),
+          const Text('Motif', style: styleEnTete),
+          const Text('Statut', style: styleEnTete),
         ),
-        const SizedBox(height: 8),
-        for (final c in historique)
-          Card(
-            child: ListTile(
-              title: Text('${c['motif']}'),
-              subtitle: Text(
-                formaterDateHeure(DateTime.parse('${c['date_reelle']}').toLocal()),
-              ),
-              trailing: c['statut'] == 'VALIDEE'
-                  ? const Chip(label: Text('Validée'))
-                  : OutlinedButton(
-                      onPressed: () => valider(c),
-                      child: const Text('Valider'),
-                    ),
+      ),
+      if (historique.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: Text(
+              patient == null
+                  ? 'Sélectionnez un patient pour voir ses consultations.'
+                  : 'Aucune consultation à afficher.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: texteSecondaire),
             ),
           ),
+        ),
+      for (final c in historique) ...[
+        _ligneHistorique(
+          Text(
+            formaterDateHeure(
+              DateTime.parse('${c['date_reelle']}').toLocal(),
+            ),
+          ),
+          Text('${c['motif']}'),
+          c['statut'] == 'VALIDEE'
+              ? const Text(
+                  'Validée',
+                  style: TextStyle(color: vert, fontWeight: FontWeight.bold),
+                )
+              : OutlinedButton(
+                  style: _styleSecondaire(),
+                  onPressed: () => valider(c),
+                  child: const Text('Valider'),
+                ),
+        ),
+        const Divider(color: bordure, height: 1),
       ],
-    );
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Consultations',
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: bleu),
-          ),
+    final saisie = Column(
+      children: [
+        _recherche(),
+        if (patient != null) ...[
           const SizedBox(height: 16),
-          _bandeauHorsLigne(),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: telephone,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Téléphone du patient (8 chiffres)',
-                  ),
-                  onSubmitted: (_) => chercherPatient(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton(
-                onPressed: recherche ? null : chercherPatient,
-                child: const Text('Rechercher'),
-              ),
-            ],
-          ),
-          if (erreur != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(erreur!, style: const TextStyle(color: Colors.red)),
-            ),
-          if (succes != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(succes!, style: const TextStyle(color: Colors.green)),
-            ),
-          const SizedBox(height: 12),
-          if (patient == null)
-            for (final p in resultats)
-              Card(
-                child: ListTile(
-                  title: Text('${p['prenom']} ${p['nom']}'),
-                  subtitle: Text('${p['numero_dossier']} · ${p['telephone']}'),
-                  trailing: FilledButton(
-                    onPressed: () => choisirPatient(p),
-                    child: const Text('Consulter'),
-                  ),
-                ),
-              )
-          else ...[
-            _formulaire(),
-            _historique(),
-          ],
+          _formulaire(),
         ],
+      ],
+    );
+
+    return Material(
+      color: fond,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Consultations - Nouvelle consultation',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: bleuFonce,
+              ),
+            ),
+            const SizedBox(height: 20),
+            _bandeauHorsLigne(),
+            if (erreur != null)
+              _message(erreur!, Colors.red, Icons.error_outline),
+            if (succes != null)
+              _message(succes!, vert, Icons.check_circle_outline),
+            LayoutBuilder(
+              builder: (context, contraintes) {
+                if (contraintes.maxWidth < 850) {
+                  return Column(
+                    children: [
+                      saisie,
+                      const SizedBox(height: 16),
+                      _historique(),
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 5, child: saisie),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 5, child: _historique()),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

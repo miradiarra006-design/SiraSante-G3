@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../services/utilisateur_service.dart';
 import '../widgets/app_shell.dart';
 import 'connexion_page.dart';
@@ -32,20 +33,6 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
     'Pharmacien',
     'Responsable',
     'Agent suivi CPN',
-  ];
-
-  static const List<AppMenuItem> _menuAdmin = <AppMenuItem>[
-    AppMenuItem('Tableau de bord', Icons.dashboard_rounded),
-    AppMenuItem('Utilisateurs', Icons.manage_accounts_rounded),
-    AppMenuItem('Rapports', Icons.assignment_rounded),
-    AppMenuItem('Paramètres', Icons.settings_rounded),
-  ];
-
-  static const List<String> _breadcrumbs = <String>[
-    'Tableau de bord',
-    'Gestion des utilisateurs',
-    'Rapports',
-    'Paramètres',
   ];
 
   final TextEditingController _rechercheController = TextEditingController();
@@ -91,8 +78,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
       if (!mounted) return;
       setState(() {
         _chargement = false;
-        _erreur =
-            'Impossible de charger les utilisateurs. Vérifiez la connexion puis réessayez.';
+        _erreur = 'Impossible de charger les utilisateurs. Vérifiez la connexion puis réessayez.';
       });
     }
   }
@@ -117,8 +103,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
       _utilisateurs.where((u) => u['is_active'] == true).length;
 
   String _nomComplet(Map<String, dynamic> u) {
-    final complet =
-        '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim();
+    final complet = '${u['first_name'] ?? ''} ${u['last_name'] ?? ''}'.trim();
     if (complet.isNotEmpty) return complet;
     final identifiant = (u['username'] ?? '').toString().trim();
     return identifiant.isEmpty ? 'Utilisateur' : identifiant;
@@ -136,8 +121,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor:
-              succes ? AppColors.bleu : const Color(0xFFC0392B),
+          backgroundColor: succes ? AppColors.bleu : const Color(0xFFC0392B),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -202,10 +186,9 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
     }
 
     try {
-      await widget.service.modifierUtilisateur(
-        utilisateur['id'],
-        {'is_active': nouvelEtat},
-      );
+      await widget.service.modifierUtilisateur(utilisateur['id'], {
+        'is_active': nouvelEtat,
+      });
 
       if (!mounted) return;
       await _chargerUtilisateurs();
@@ -223,16 +206,6 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
       MaterialPageRoute(builder: (_) => const ConnexionPage()),
       (route) => false,
     );
-  }
-
-  void _ouvrirPage(int index) {
-    if (index < 0 || index >= _breadcrumbs.length) return;
-    if (index == 0) {
-      Navigator.of(context).pop();
-      return;
-    }
-    if (index == _pageActive) return;
-    setState(() => _pageActive = index);
   }
 
   Widget _carteStatistique({
@@ -301,11 +274,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.badge_outlined,
-            size: 13,
-            color: AppColors.bleu,
-          ),
+          const Icon(Icons.badge_outlined, size: 13, color: AppColors.bleu),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
@@ -325,9 +294,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
   }
 
   Widget _badgeStatut(bool actif) {
-    final couleur = actif
-        ? const Color(0xFF2E9E5B)
-        : AppColors.texteSecondaire;
+    final couleur = actif ? const Color(0xFF2E9E5B) : AppColors.texteSecondaire;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -373,16 +340,16 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
 
   Widget _enteteTableau() {
     Widget cell(String texte, int flex) => Expanded(
-          flex: flex,
-          child: Text(
-            texte,
-            style: const TextStyle(
-              color: AppColors.bleu,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-        );
+      flex: flex,
+      child: Text(
+        texte,
+        style: const TextStyle(
+          color: AppColors.bleu,
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
+        ),
+      ),
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
@@ -438,10 +405,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
               (u['username'] ?? '—').toString(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.texte,
-              ),
+              style: const TextStyle(fontSize: 13, color: AppColors.texte),
             ),
           ),
           Expanded(
@@ -457,10 +421,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
               (u['telephone'] ?? '—').toString(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.texte,
-              ),
+              style: const TextStyle(fontSize: 13, color: AppColors.texte),
             ),
           ),
           Expanded(
@@ -747,9 +708,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
                 decoration: BoxDecoration(
                   color: tableau ? Colors.white : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
-                  border: tableau
-                      ? Border.all(color: AppColors.bordure)
-                      : null,
+                  border: tableau ? Border.all(color: AppColors.bordure) : null,
                 ),
                 clipBehavior: tableau ? Clip.antiAlias : Clip.none,
                 child: Column(
@@ -846,11 +805,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
           color: AppColors.texteSecondaire,
           fontSize: 14,
         ),
-        prefixIcon: const Icon(
-          Icons.search,
-          color: AppColors.bleu,
-          size: 21,
-        ),
+        prefixIcon: const Icon(Icons.search, color: AppColors.bleu, size: 21),
         suffixIcon: _recherche.isEmpty
             ? null
             : IconButton(
@@ -882,10 +837,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: AppColors.bleuMoyen,
-            width: 1.6,
-          ),
+          borderSide: const BorderSide(color: AppColors.bleuMoyen, width: 1.6),
         ),
       ),
     );
@@ -905,9 +857,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
         elevation: 0,
         minimumSize: const Size(0, 46),
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
@@ -947,29 +897,7 @@ class _GestionUtilisateursPageState extends State<GestionUtilisateursPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AppShell(
-      username: widget.username,
-      role: widget.role,
-      activeIndex: _pageActive,
-      breadcrumb: _breadcrumbs[_pageActive],
-      items: _menuAdmin,
-      onMenuSelected: _ouvrirPage,
-      onDeconnexion: _seDeconnecter,
-      child: IndexedStack(
-        index: _pageActive - 1,
-        children: [
-          _construireGestion(),
-          _construirePageAttente(
-            'Rapports',
-            'Le module des rapports sera disponible prochainement.',
-          ),
-          _construirePageAttente(
-            'Paramètres',
-            'Le module des paramètres sera disponible prochainement.',
-          ),
-        ],
-      ),
-    );
+    return _construireGestion();
   }
 }
 
@@ -1095,10 +1023,7 @@ class _FormulaireUtilisateurDialogState
       filled: true,
       fillColor: const Color(0xFFF7FAFD),
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 15,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: AppColors.bordure),
@@ -1109,10 +1034,7 @@ class _FormulaireUtilisateurDialogState
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(
-          color: AppColors.bleuMoyen,
-          width: 1.6,
-        ),
+        borderSide: const BorderSide(color: AppColors.bleuMoyen, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -1120,18 +1042,12 @@ class _FormulaireUtilisateurDialogState
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(
-          color: Color(0xFFD9534F),
-          width: 1.6,
-        ),
+        borderSide: const BorderSide(color: Color(0xFFD9534F), width: 1.6),
       ),
     );
   }
 
-  Widget _champAvecLabel({
-    required String label,
-    required Widget enfant,
-  }) {
+  Widget _champAvecLabel({required String label, required Widget enfant}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1176,9 +1092,7 @@ class _FormulaireUtilisateurDialogState
       child: Dialog(
         backgroundColor: Colors.white,
         insetPadding: const EdgeInsets.all(20),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: SingleChildScrollView(
@@ -1250,10 +1164,9 @@ class _FormulaireUtilisateurDialogState
                               enfant: _champ(
                                 controller: _usernameController,
                                 hint: "Nom d'utilisateur",
-                                validator: (v) =>
-                                    v == null || v.trim().isEmpty
-                                        ? 'Identifiant obligatoire.'
-                                        : null,
+                                validator: (v) => v == null || v.trim().isEmpty
+                                    ? 'Identifiant obligatoire.'
+                                    : null,
                               ),
                             ),
                           ),
@@ -1323,9 +1236,9 @@ class _FormulaireUtilisateurDialogState
                                 onChanged: _enregistrer
                                     ? null
                                     : (value) => setState(() {
-                                          _role = value;
-                                          _erreur = null;
-                                        }),
+                                        _role = value;
+                                        _erreur = null;
+                                      }),
                                 validator: (value) => value == null
                                     ? 'Choisissez un rôle.'
                                     : null,
@@ -1346,8 +1259,7 @@ class _FormulaireUtilisateurDialogState
                                         ? 'Masquer'
                                         : 'Afficher',
                                     onPressed: () => setState(() {
-                                      _motDePasseVisible =
-                                          !_motDePasseVisible;
+                                      _motDePasseVisible = !_motDePasseVisible;
                                     }),
                                     icon: Icon(
                                       _motDePasseVisible
@@ -1388,8 +1300,7 @@ class _FormulaireUtilisateurDialogState
                                 value: _actif,
                                 onChanged: _enregistrer
                                     ? null
-                                    : (value) =>
-                                        setState(() => _actif = value),
+                                    : (value) => setState(() => _actif = value),
                               ),
                             ),
                         ],
@@ -1403,9 +1314,7 @@ class _FormulaireUtilisateurDialogState
                       decoration: BoxDecoration(
                         color: const Color(0xFFFDECEA),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: const Color(0xFFF5C2C0),
-                        ),
+                        border: Border.all(color: const Color(0xFFF5C2C0)),
                       ),
                       child: Row(
                         children: [
@@ -1438,9 +1347,7 @@ class _FormulaireUtilisateurDialogState
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 46),
                             foregroundColor: AppColors.texte,
-                            side: const BorderSide(
-                              color: Color(0xFFCBD5E1),
-                            ),
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
